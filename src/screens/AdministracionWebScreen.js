@@ -1,17 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
-
-const POMALCA_ID = '00000000-6a0f-b53a-d327-e42a6db2faf7';
+import { useFraternidad, POMALCA_ID } from '../context/FraternidadContext';
+import FraternidadSelectorModal from '../components/FraternidadSelectorModal';
 
 const AdministracionWebScreen = ({ navigation }) => {
-    const { usuario } = useAuth();
-
-    const isPomalca = (usuario?.fraternidadId === POMALCA_ID) || 
-      (!usuario?.fraternidadId) ||
-      (usuario?.fraternidadNombre && usuario.fraternidadNombre.toUpperCase().includes('POMALCA'));
+    const { usuario, esSuperAdmin } = useAuth();
+    const { isPomalca, activeFraternidad, selectedFraternidadId } = useFraternidad();
+    const [selectorModalOpen, setSelectorModalOpen] = useState(false);
     
+    const fratActualNombre = selectedFraternidadId === 'all-peru'
+        ? 'Todo el Perú (Nacional)'
+        : (activeFraternidad?.nombre || usuario?.fraternidadNombre || 'JUFRA Pomalca');
+
     const menuItems = [
         ...(isPomalca ? [
             {
@@ -43,10 +45,16 @@ const AdministracionWebScreen = ({ navigation }) => {
                 id: 'miPortalWeb',
                 titulo: 'Mi Portal Web',
                 icono: '🌐',
-                descripcion: 'Ver y compartir portal de mi sede',
+                descripcion: `Ver portal de ${activeFraternidad?.nombre || 'mi sede'}`,
                 color: '#EA580C',
                 action: () => {
-                    const slug = (usuario?.fraternidadNombre || 'fraternidad')
+                    if (selectedFraternidadId === 'all-peru') {
+                        Linking.openURL('https://jufrapomalca.vercel.app').catch(() => {
+                            Alert.alert('Error', 'No se pudo abrir el navegador');
+                        });
+                        return;
+                    }
+                    const slug = (activeFraternidad?.nombre || usuario?.fraternidadNombre || 'fraternidad')
                         .toLowerCase()
                         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
                         .replace(/[^a-z0-9]+/g, '-')
@@ -82,7 +90,24 @@ const AdministracionWebScreen = ({ navigation }) => {
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                     <Text style={styles.backButtonText}>←</Text>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Administración Web</Text>
+                <View style={{ flex: 1, marginLeft: SPACING.sm }}>
+                    <Text style={styles.headerTitle}>Administración Web</Text>
+                    {esSuperAdmin ? (
+                        <TouchableOpacity 
+                            onPress={() => setSelectorModalOpen(true)}
+                            style={styles.fratSelectorPill}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.fratSelectorText}>
+                                📍 {fratActualNombre} ▾
+                            </Text>
+                        </TouchableOpacity>
+                    ) : (
+                        <Text style={styles.headerSubtitle}>
+                            📍 {fratActualNombre}
+                        </Text>
+                    )}
+                </View>
             </View>
 
             <ScrollView style={styles.content}>
@@ -102,6 +127,11 @@ const AdministracionWebScreen = ({ navigation }) => {
                     ))}
                 </View>
             </ScrollView>
+
+            <FraternidadSelectorModal 
+                visible={selectorModalOpen} 
+                onClose={() => setSelectorModalOpen(false)} 
+            />
         </View>
     );
 };
@@ -129,7 +159,26 @@ const styles = StyleSheet.create({
         color: COLORS.white,
         fontSize: FONT_SIZES.lg,
         fontWeight: 'bold',
-        marginLeft: SPACING.sm,
+    },
+    headerSubtitle: {
+        color: 'rgba(255, 255, 255, 0.85)',
+        fontSize: FONT_SIZES.xs,
+        marginTop: 2,
+    },
+    fratSelectorPill: {
+        backgroundColor: '#EA580C',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 12,
+        alignSelf: 'flex-start',
+        marginTop: 4,
+        borderWidth: 1,
+        borderColor: '#FDBA74',
+    },
+    fratSelectorText: {
+        color: '#FFFFFF',
+        fontSize: FONT_SIZES.xs,
+        fontWeight: 'bold',
     },
     content: {
         flex: 1,

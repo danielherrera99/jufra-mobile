@@ -12,7 +12,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import Card from '../components/Card';
+import FraternidadSelectorModal from '../components/FraternidadSelectorModal';
 import api, { API_URL } from '../config/api';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -27,7 +29,9 @@ const getSafeImageUrl = (url) => {
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const HomeScreen = ({ navigation }) => {
-    const { usuario, logout, esConsejoReal, esConsejoActivo, modoConsejo, toggleModoConsejo } = useAuth();
+    const { usuario, logout, esConsejoReal, esConsejoActivo, modoConsejo, toggleModoConsejo, esSuperAdmin } = useAuth();
+    const { selectedFraternidadId, activeFraternidad } = useFraternidad();
+    const [selectorModalOpen, setSelectorModalOpen] = useState(false);
     const [estadisticas, setEstadisticas] = useState({
         totalHermanos: 0,
         proximosAniversarios: [],
@@ -37,7 +41,7 @@ const HomeScreen = ({ navigation }) => {
 
     useEffect(() => {
         cargarEstadisticas();
-    }, []);
+    }, [selectedFraternidadId]);
 
     const cargarEstadisticas = async () => {
         setServerStatus('connecting');
@@ -149,11 +153,25 @@ const HomeScreen = ({ navigation }) => {
                                 <Text style={styles.userRole}>
                                     {usuario?.cargo !== 'ninguno' && usuario?.cargo ? usuario?.cargo : usuario?.rol}
                                 </Text>
-                                <View style={styles.fratBadge}>
-                                    <Text style={styles.fratBadgeText}>
-                                        📍 {usuario?.fraternidadNombre || 'JUFRA Pomalca'}
-                                    </Text>
-                                </View>
+                                {esSuperAdmin ? (
+                                    <TouchableOpacity 
+                                        onPress={() => setSelectorModalOpen(true)}
+                                        style={[styles.fratBadge, styles.fratBadgeSuperAdmin]}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={[styles.fratBadgeText, styles.fratBadgeTextSuperAdmin]}>
+                                            {selectedFraternidadId === 'all-peru' 
+                                                ? '🇵🇪 Todo el Perú ▾' 
+                                                : `📍 ${activeFraternidad?.nombre || usuario?.fraternidadNombre || 'JUFRA Pomalca'} ▾`}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ) : (
+                                    <View style={styles.fratBadge}>
+                                        <Text style={styles.fratBadgeText}>
+                                            📍 {usuario?.fraternidadNombre || 'JUFRA Pomalca'}
+                                        </Text>
+                                    </View>
+                                )}
                             </View>
                         </View>
                     </TouchableOpacity>
@@ -253,6 +271,11 @@ const HomeScreen = ({ navigation }) => {
                     })}
                 </View>
             </ScrollView>
+
+            <FraternidadSelectorModal 
+                visible={selectorModalOpen} 
+                onClose={() => setSelectorModalOpen(false)} 
+            />
         </View>
     );
 };
@@ -301,6 +324,17 @@ const styles = StyleSheet.create({
     fratBadgeText: {
         fontSize: FONT_SIZES.xs,
         color: COLORS.white,
+        fontWeight: 'bold',
+    },
+    fratBadgeSuperAdmin: {
+        backgroundColor: '#EA580C',
+        borderColor: '#FDBA74',
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+        ...SHADOWS.small,
+    },
+    fratBadgeTextSuperAdmin: {
+        color: '#FFFFFF',
         fontWeight: 'bold',
     },
     profileImageSmallContainer: {

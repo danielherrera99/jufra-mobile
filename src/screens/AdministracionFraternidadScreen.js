@@ -1,10 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
+import FraternidadSelectorModal from '../components/FraternidadSelectorModal';
 
 const AdministracionFraternidadScreen = ({ navigation }) => {
-    const { usuario } = useAuth();
+    const { usuario, esSuperAdmin } = useAuth();
+    const { activeFraternidad, selectedFraternidadId } = useFraternidad();
+    const [selectorModalOpen, setSelectorModalOpen] = useState(false);
+    
+    const fratActualNombre = selectedFraternidadId === 'all-peru'
+        ? 'Todo el Perú (Nacional)'
+        : (activeFraternidad?.nombre || usuario?.fraternidadNombre || 'JUFRA Pomalca');
     
     // Solo administradores pueden ver el inventario
     const esAdmin = ['admin', 'superadmin', 'admin_nacional'].includes(usuario?.rol);
@@ -50,7 +58,24 @@ const AdministracionFraternidadScreen = ({ navigation }) => {
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                     <Text style={styles.backButtonText}>←</Text>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Admin. Fraternidad</Text>
+                <View style={{ flex: 1, marginLeft: SPACING.sm }}>
+                    <Text style={styles.headerTitle}>Admin. Fraternidad</Text>
+                    {esSuperAdmin ? (
+                        <TouchableOpacity 
+                            onPress={() => setSelectorModalOpen(true)}
+                            style={styles.fratSelectorPill}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.fratSelectorText}>
+                                📍 {fratActualNombre} ▾
+                            </Text>
+                        </TouchableOpacity>
+                    ) : (
+                        <Text style={styles.headerSubtitle}>
+                            📍 {fratActualNombre}
+                        </Text>
+                    )}
+                </View>
             </View>
 
             <ScrollView style={styles.content}>
@@ -70,6 +95,11 @@ const AdministracionFraternidadScreen = ({ navigation }) => {
                     ))}
                 </View>
             </ScrollView>
+
+            <FraternidadSelectorModal 
+                visible={selectorModalOpen} 
+                onClose={() => setSelectorModalOpen(false)} 
+            />
         </View>
     );
 };
@@ -97,7 +127,26 @@ const styles = StyleSheet.create({
         color: COLORS.white,
         fontSize: FONT_SIZES.lg,
         fontWeight: 'bold',
-        marginLeft: SPACING.sm,
+    },
+    headerSubtitle: {
+        color: 'rgba(255, 255, 255, 0.85)',
+        fontSize: FONT_SIZES.xs,
+        marginTop: 2,
+    },
+    fratSelectorPill: {
+        backgroundColor: '#EA580C',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 12,
+        alignSelf: 'flex-start',
+        marginTop: 4,
+        borderWidth: 1,
+        borderColor: '#FDBA74',
+    },
+    fratSelectorText: {
+        color: '#FFFFFF',
+        fontSize: FONT_SIZES.xs,
+        fontWeight: 'bold',
     },
     content: {
         flex: 1,

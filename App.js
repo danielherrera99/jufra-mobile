@@ -2,6 +2,7 @@ import React from 'react';
 import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider } from './src/context/AuthContext';
+import { FraternidadProvider } from './src/context/FraternidadContext';
 import AppNavigator from './src/navigation/AppNavigator';
 
 // Ignorar error de notificaciones push en Expo Go (SDK 53+)
@@ -15,7 +16,9 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AuthProvider>
-        <AppNavigator />
+        <FraternidadProvider>
+          <AppNavigator />
+        </FraternidadProvider>
       </AuthProvider>
     </GestureHandlerRootView>
   );
