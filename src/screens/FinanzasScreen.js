@@ -11,6 +11,7 @@ import {
     TextInput
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import { format } from 'date-fns';
@@ -24,6 +25,7 @@ import { API_URL } from '../config/api';
 
 const FinanzasScreen = ({ navigation }) => {
     const { usuario } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [finanzas, setFinanzas] = useState([]);
     const [resumen, setResumen] = useState({ ingresosTotales: 0, egresosTotales: 0, saldo: 0 });
     const [loading, setLoading] = useState(true);
@@ -40,7 +42,7 @@ const FinanzasScreen = ({ navigation }) => {
 
     useEffect(() => {
         cargarFinanzas();
-    }, []);
+    }, [selectedFraternidadId]);
 
     const cargarFinanzas = async () => {
         try {

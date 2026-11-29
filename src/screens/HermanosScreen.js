@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import HermanoCard from '../components/HermanoCard';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
@@ -19,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 const HermanosScreen = ({ navigation }) => {
     const { usuario } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [hermanos, setHermanos] = useState([]);
     const [hermanosFiltrados, setHermanosFiltrados] = useState([]);
     const [busqueda, setBusqueda] = useState('');
@@ -58,7 +60,7 @@ const HermanosScreen = ({ navigation }) => {
     useFocusEffect(
         useCallback(() => {
             cargarHermanos();
-        }, [filtroEstado])
+        }, [filtroEstado, selectedFraternidadId])
     );
 
     const aprobarHermano = async (id) => {

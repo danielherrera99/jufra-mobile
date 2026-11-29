@@ -14,6 +14,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import api from '../config/api';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const CrearDocumentoScreen = ({ navigation }) => {
@@ -22,6 +23,7 @@ const CrearDocumentoScreen = ({ navigation }) => {
     const [tipo, setTipo] = useState('otro');
     const [contenido, setContenido] = useState('');
     const [archivo, setArchivo] = useState(null);
+    const [esNacional, setEsNacional] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const pickDocument = async () => {
@@ -58,6 +60,7 @@ const CrearDocumentoScreen = ({ navigation }) => {
             formData.append('descripcion', descripcion);
             formData.append('tipo', tipo);
             formData.append('contenido', contenido);
+            formData.append('esNacional', esNacional ? 'true' : 'false');
 
             if (archivo) {
                 formData.append('archivo', {
@@ -104,6 +107,8 @@ const CrearDocumentoScreen = ({ navigation }) => {
 
             <ScrollView style={styles.content}>
                 <View style={styles.formCard}>
+                    <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                     <Input
                         label="Título *"
                         value={titulo}

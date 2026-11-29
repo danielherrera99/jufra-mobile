@@ -11,12 +11,16 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Picker } from '@react-native-picker/picker';
 import api from '../config/api';
+import { useAuth } from '../context/AuthContext';
+import { useFraternidad, POMALCA_ID } from '../context/FraternidadContext';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS } from '../constants/theme';
 
 const EditarHermanoScreen = ({ navigation, route }) => {
     const { hermano } = route.params;
+    const { esSuperAdmin } = useAuth();
+    const { fraternidades } = useFraternidad();
     const [formData, setFormData] = useState({
         nombre: hermano.nombre,
         apellido: hermano.apellido,
@@ -30,6 +34,7 @@ const EditarHermanoScreen = ({ navigation, route }) => {
         fechaNacimiento: hermano.fechaNacimiento || '',
         fechaIngreso: hermano.fechaIngreso || '',
         activo: hermano.activo,
+        fraternidadId: hermano.fraternidadId || hermano.fraternidad_id || POMALCA_ID,
     });
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
@@ -220,6 +225,32 @@ const EditarHermanoScreen = ({ navigation, route }) => {
                             <Picker.Item label="Promesado" value="promesado" color={COLORS.black} />
                         </Picker>
                     </View>
+
+                    <Text style={styles.label}>🏛️ Fraternidad Local {esSuperAdmin ? '(SuperAdmin)' : ''}</Text>
+                    {esSuperAdmin ? (
+                        <View style={styles.pickerContainer}>
+                            <Picker
+                                selectedValue={formData.fraternidadId}
+                                onValueChange={(v) => handleChange('fraternidadId', v)}
+                                style={{ color: COLORS.black }}
+                            >
+                                {fraternidades.map((f) => (
+                                    <Picker.Item 
+                                        key={f.id} 
+                                        label={`${f.nombre} (${f.departamento || f.zona || 'Local'})`} 
+                                        value={f.id} 
+                                        color={COLORS.black} 
+                                    />
+                                ))}
+                            </Picker>
+                        </View>
+                    ) : (
+                        <View style={[styles.pickerContainer, { backgroundColor: '#f1f5f9', justifyContent: 'center' }]}>
+                            <Text style={{ padding: 12, color: COLORS.darkGray, fontSize: FONT_SIZES.md }}>
+                                {fraternidades.find(f => f.id === formData.fraternidadId)?.nombre || 'JUFRA Pomalca'}
+                            </Text>
+                        </View>
+                    )}
 
                     <Text style={styles.label}>Estado de la Cuenta</Text>
                     <View style={styles.pickerContainer}>

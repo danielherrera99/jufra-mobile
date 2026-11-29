@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import Card from '../components/Card';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
@@ -29,6 +30,7 @@ import { es } from 'date-fns/locale';
 
 const AnunciosScreen = ({ navigation }) => {
     const { usuario } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [anuncios, setAnuncios] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -36,7 +38,7 @@ const AnunciosScreen = ({ navigation }) => {
 
     useEffect(() => {
         cargarAnuncios();
-    }, [filtroTipo]);
+    }, [filtroTipo, selectedFraternidadId]);
 
     const cargarAnuncios = async () => {
         try {
@@ -125,6 +127,12 @@ const AnunciosScreen = ({ navigation }) => {
                     {item.destacado && (
                         <View style={styles.badgeDestacado}>
                             <Text style={styles.badgeText}>⭐ Destacado</Text>
+                        </View>
+                    )}
+
+                    {(item.esNacional || item.es_nacional) && (
+                        <View style={styles.badgeNacional}>
+                            <Text style={styles.badgeNacionalText}>🇵🇪 Nacional</Text>
                         </View>
                     )}
 
@@ -369,6 +377,21 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
         borderRadius: BORDER_RADIUS.sm,
         ...SHADOWS.medium,
+    },
+    badgeNacional: {
+        position: 'absolute',
+        top: -8,
+        left: SPACING.md,
+        backgroundColor: '#D32F2F',
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: 4,
+        borderRadius: BORDER_RADIUS.sm,
+        ...SHADOWS.medium,
+    },
+    badgeNacionalText: {
+        fontSize: FONT_SIZES.xs,
+        color: COLORS.white,
+        fontWeight: 'bold',
     },
     badgeText: {
         fontSize: FONT_SIZES.xs,

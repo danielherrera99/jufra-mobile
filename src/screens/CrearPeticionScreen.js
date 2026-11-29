@@ -12,11 +12,13 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import api from '../config/api';
 import Button from '../components/Button';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const CrearPeticionScreen = ({ navigation }) => {
     const [contenido, setContenido] = useState('');
     const [anonimo, setAnonimo] = useState(false);
+    const [esNacional, setEsNacional] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const guardarPeticion = async () => {
@@ -29,7 +31,8 @@ const CrearPeticionScreen = ({ navigation }) => {
         try {
             const response = await api.post('/peticiones', {
                 contenido,
-                anonimo
+                anonimo,
+                esNacional
             });
 
             if (response.data.success) {
@@ -63,6 +66,8 @@ const CrearPeticionScreen = ({ navigation }) => {
 
             <ScrollView style={styles.content}>
                 <View style={styles.formCard}>
+                    <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                     <Text style={styles.label}>¿Por qué deseas que oremos?</Text>
                     <TextInput
                         style={styles.textArea}

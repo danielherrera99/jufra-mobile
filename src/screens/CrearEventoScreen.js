@@ -17,6 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import api from '../config/api';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -35,6 +36,7 @@ const CrearEventoScreen = ({ navigation, route }) => {
     const [imagen, setImagen] = useState(null);
     const [loading, setLoading] = useState(false);
     const [ubicacion, setUbicacion] = useState(null);
+    const [esNacional, setEsNacional] = useState(false);
 
     React.useEffect(() => {
         if (route.params?.pickedLocation) {
@@ -106,6 +108,7 @@ const CrearEventoScreen = ({ navigation, route }) => {
             formData.append('hora', horaString);
             formData.append('visibilidad', visibilidad);
             formData.append('publicar_web', publicarWeb ? 'true' : 'false');
+            formData.append('esNacional', esNacional ? 'true' : 'false');
 
             if (ubicacion) {
                 console.log('Agregando ubicación:', ubicacion);
@@ -169,6 +172,8 @@ const CrearEventoScreen = ({ navigation, route }) => {
 
             <ScrollView style={styles.content}>
                 <View style={styles.formCard}>
+                    <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                     <Text style={styles.label}>Título del Evento *</Text>
                     <Input
                         placeholder="Ej: Reunión Semanal"

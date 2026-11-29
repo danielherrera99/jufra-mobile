@@ -13,6 +13,7 @@ import { Picker } from '@react-native-picker/picker';
 import api from '../config/api';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 import * as DocumentPicker from 'expo-document-picker';
@@ -23,6 +24,7 @@ const CrearCantoScreen = ({ navigation }) => {
     const [categoria, setCategoria] = useState('franciscano');
     const [autor, setAutor] = useState('');
     const [archivo, setArchivo] = useState(null);
+    const [esNacional, setEsNacional] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const seleccionarArchivo = async () => {
@@ -54,6 +56,7 @@ const CrearCantoScreen = ({ navigation }) => {
             formData.append('letra', letra);
             formData.append('categoria', categoria);
             formData.append('autor', autor);
+            formData.append('esNacional', esNacional ? 'true' : 'false');
 
             if (archivo) {
                 const fileToUpload = {
@@ -101,6 +104,8 @@ const CrearCantoScreen = ({ navigation }) => {
 
             <ScrollView style={styles.content}>
                 <View style={styles.formCard}>
+                    <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                     <Input
                         label="Título del Canto"
                         value={titulo}

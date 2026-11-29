@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import { API_URL } from '../config/api';
@@ -30,12 +31,13 @@ const ServiciosScreen = ({ navigation, route }) => {
     const [servicios, setServicios] = useState([]);
     const [loading, setLoading] = useState(true);
     const { usuario, esConsejoActivo } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const scrollRef = React.useRef(null);
     const [layoutMap, setLayoutMap] = useState({});
 
     useEffect(() => {
         cargarServicios();
-    }, []);
+    }, [selectedFraternidadId]);
 
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', () => {
@@ -175,7 +177,14 @@ const ServiciosScreen = ({ navigation, route }) => {
                         })() : 'N/A'}
                     </Text>
                     <View style={styles.headerInfo}>
-                        <Text style={styles.title}>{item.titulo}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <Text style={styles.title}>{item.titulo}</Text>
+                            {(item.esNacional || item.es_nacional) && (
+                                <View style={styles.nacionalBadge}>
+                                    <Text style={styles.nacionalBadgeText}>🇵🇪 Nacional</Text>
+                                </View>
+                            )}
+                        </View>
                         <Text style={styles.location}>📍 {item.lugar}</Text>
                         {item.ubicacion && item.ubicacion.lat && (
                             <TouchableOpacity
@@ -366,6 +375,21 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         color: COLORS.black,
         marginBottom: 2,
+    },
+    nacionalBadge: {
+        backgroundColor: '#FFEAEA',
+        borderColor: '#E53935',
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        marginLeft: 6,
+        alignSelf: 'center',
+    },
+    nacionalBadgeText: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#D32F2F',
     },
     location: {
         fontSize: FONT_SIZES.sm,

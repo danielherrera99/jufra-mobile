@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import EventoCard from '../components/EventoCard';
 
 const CalendarioScreen = ({ navigation, route }) => {
     const { usuario } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [eventos, setEventos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -30,7 +32,7 @@ const CalendarioScreen = ({ navigation, route }) => {
 
     useEffect(() => {
         cargarEventos();
-    }, []);
+    }, [selectedFraternidadId]);
 
     const cargarEventos = async () => {
         try {

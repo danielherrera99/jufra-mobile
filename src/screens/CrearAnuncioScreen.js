@@ -16,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import api from '../config/api';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS } from '../constants/theme';
 
 const CrearAnuncioScreen = ({ navigation, route }) => {
@@ -28,6 +29,7 @@ const CrearAnuncioScreen = ({ navigation, route }) => {
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [ubicacion, setUbicacion] = useState(null);
+    const [esNacional, setEsNacional] = useState(false);
 
     React.useEffect(() => {
         if (route.params?.pickedLocation) {
@@ -80,6 +82,7 @@ const CrearAnuncioScreen = ({ navigation, route }) => {
             formData.append('tipo', tipo);
             formData.append('prioridad', prioridad);
             formData.append('destinatarios', destinatarios);
+            formData.append('esNacional', esNacional ? 'true' : 'false');
 
             if (ubicacion) {
                 formData.append('lat', ubicacion.latitude.toString());
@@ -131,6 +134,8 @@ const CrearAnuncioScreen = ({ navigation, route }) => {
 
             <ScrollView contentContainerStyle={styles.content}>
                 <View style={styles.formCard}>
+                    <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                     <Input
                         label="Título"
                         value={titulo}

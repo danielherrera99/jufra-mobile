@@ -18,6 +18,7 @@ import {
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants/theme';
 import api from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 
 const CATEGORIAS = [
     { id: 'todos', label: 'Todos', icon: '📦' },
@@ -30,6 +31,7 @@ const CATEGORIAS = [
 
 const InventarioScreen = ({ navigation }) => {
     const { usuario } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const esAdmin = ['admin', 'superadmin', 'admin_nacional'].includes(usuario?.rol);
 
     const [articulos, setArticulos] = useState([]);
@@ -93,7 +95,7 @@ const InventarioScreen = ({ navigation }) => {
             return;
         }
         fetchData();
-    }, [esAdmin]);
+    }, [esAdmin, selectedFraternidadId]);
 
     const onRefresh = () => {
         setRefreshing(true);

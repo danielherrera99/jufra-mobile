@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import api from '../config/api';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 import * as DocumentPicker from 'expo-document-picker';
@@ -22,6 +23,7 @@ const CrearFormacionScreen = ({ navigation }) => {
     const [contenido, setContenido] = useState('');
     const [etiquetas, setEtiquetas] = useState('');
     const [archivo, setArchivo] = useState(null);
+    const [esNacional, setEsNacional] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const seleccionarArchivo = async () => {
@@ -58,6 +60,7 @@ const CrearFormacionScreen = ({ navigation }) => {
             etiquetasArray.forEach(tag => formData.append('etiquetas[]', tag));
 
             formData.append('fecha', new Date().toISOString());
+            formData.append('esNacional', esNacional ? 'true' : 'false');
 
             if (archivo) {
                 const fileToUpload = {
@@ -105,6 +108,8 @@ const CrearFormacionScreen = ({ navigation }) => {
 
             <ScrollView style={styles.content}>
                 <View style={styles.formCard}>
+                    <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                     <Text style={styles.label}>Título del Tema *</Text>
                     <Input
                         placeholder="Ej: Vida de San Francisco"

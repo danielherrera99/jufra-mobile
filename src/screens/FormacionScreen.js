@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import { format } from 'date-fns';
@@ -19,13 +20,14 @@ import Card from '../components/Card';
 
 const FormacionScreen = ({ navigation }) => {
     const { usuario, esConsejoActivo } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [temas, setTemas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
         cargarTemas();
-    }, []);
+    }, [selectedFraternidadId]);
 
     const cargarTemas = async () => {
         try {
@@ -86,7 +88,14 @@ const FormacionScreen = ({ navigation }) => {
                         />
                     </View>
                     <View style={styles.headerText}>
-                        <Text style={styles.title}>{item.titulo}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <Text style={styles.title}>{item.titulo}</Text>
+                            {(item.esNacional || item.es_nacional) && (
+                                <View style={styles.nacionalBadge}>
+                                    <Text style={styles.nacionalBadgeText}>🇵🇪 Nacional</Text>
+                                </View>
+                            )}
+                        </View>
                         <Text style={styles.date}>
                             {format(new Date(item.fecha), "d 'de' MMMM, yyyy", { locale: es })}
                         </Text>
@@ -246,6 +255,21 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         color: COLORS.black,
         marginBottom: 2,
+    },
+    nacionalBadge: {
+        backgroundColor: '#FFEAEA',
+        borderColor: '#E53935',
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        marginLeft: 6,
+        alignSelf: 'center',
+    },
+    nacionalBadgeText: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#D32F2F',
     },
     date: {
         fontSize: FONT_SIZES.xs,

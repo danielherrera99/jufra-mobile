@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import { format } from 'date-fns';
@@ -18,6 +19,7 @@ import Card from '../components/Card';
 
 const ActasScreen = ({ navigation }) => {
     const { usuario, esConsejoReal } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [actas, setActas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -26,7 +28,7 @@ const ActasScreen = ({ navigation }) => {
 
     useEffect(() => {
         cargarActas();
-    }, []);
+    }, [selectedFraternidadId]);
 
     const cargarActas = async () => {
         try {

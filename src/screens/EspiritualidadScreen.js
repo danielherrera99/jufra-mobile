@@ -12,16 +12,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import api from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 
 const EspiritualidadScreen = ({ navigation }) => {
     const [activeTab, setActiveTab] = useState('oracion');
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const { esConsejoActivo } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
 
     useEffect(() => {
         cargarItems();
-    }, []);
+    }, [selectedFraternidadId]);
 
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', () => {
@@ -80,7 +82,14 @@ const EspiritualidadScreen = ({ navigation }) => {
         return filtered.map((item) => (
             <View key={item._id} style={styles.card}>
                 <View style={styles.cardHeader}>
-                    <Text style={styles.cardTitle}>{item.titulo}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
+                        <Text style={styles.cardTitle}>{item.titulo}</Text>
+                        {(item.esNacional || item.es_nacional) && (
+                            <View style={styles.nacionalBadge}>
+                                <Text style={styles.nacionalBadgeText}>🇵🇪 Nacional</Text>
+                            </View>
+                        )}
+                    </View>
                     {esConsejoActivo && (
                         <View style={styles.actions}>
                             <TouchableOpacity
@@ -243,6 +252,21 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         color: COLORS.primary,
         textAlign: 'center',
+    },
+    nacionalBadge: {
+        backgroundColor: '#FFEAEA',
+        borderColor: '#E53935',
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        marginLeft: 6,
+        alignSelf: 'center',
+    },
+    nacionalBadgeText: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#D32F2F',
     },
     actions: {
         flexDirection: 'row',

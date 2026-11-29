@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Picker } from '@react-native-picker/picker';
 import api from '../config/api';
+import NacionalSwitch from '../components/NacionalSwitch';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const CrearEspiritualidadScreen = ({ navigation, route }) => {
@@ -21,6 +22,7 @@ const CrearEspiritualidadScreen = ({ navigation, route }) => {
     const [titulo, setTitulo] = useState(itemEditar?.titulo || '');
     const [contenido, setContenido] = useState(itemEditar?.contenido || '');
     const [tipo, setTipo] = useState(itemEditar?.tipo || 'oracion');
+    const [esNacional, setEsNacional] = useState(itemEditar?.esNacional || itemEditar?.es_nacional || false);
     const [loading, setLoading] = useState(false);
 
     const guardar = async () => {
@@ -31,7 +33,7 @@ const CrearEspiritualidadScreen = ({ navigation, route }) => {
 
         setLoading(true);
         try {
-            const data = { titulo, contenido, tipo };
+            const data = { titulo, contenido, tipo, esNacional };
 
             if (isEditing) {
                 await api.put(`/espiritualidad/${itemEditar._id}`, data);
@@ -66,6 +68,8 @@ const CrearEspiritualidadScreen = ({ navigation, route }) => {
             </LinearGradient>
 
             <ScrollView style={styles.content}>
+                <NacionalSwitch value={esNacional} onValueChange={setEsNacional} />
+
                 <View style={styles.formGroup}>
                     <Text style={styles.label}>Tipo</Text>
                     <View style={styles.pickerContainer}>

@@ -107,7 +107,14 @@ const EventoCard = ({ evento, esAdmin, navigation, onEliminar }) => {
 
                 <View style={styles.infoContainer}>
                     <View style={styles.headerRow}>
-                        <Text style={styles.tipoBadge}>{getIconoEvento(item.tipo)} {item.tipo.toUpperCase()}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <Text style={styles.tipoBadge}>{getIconoEvento(item.tipo)} {item.tipo.toUpperCase()}</Text>
+                            {(item.esNacional || item.es_nacional) && (
+                                <View style={styles.nacionalBadgeContainer}>
+                                    <Text style={styles.nacionalBadgeText}>🇵🇪 NACIONAL</Text>
+                                </View>
+                            )}
+                        </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                             <Text style={styles.timeText}>{item.hora || 'Todo el día'}</Text>
 
@@ -219,6 +226,20 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.xs,
         fontWeight: 'bold',
         color: COLORS.darkGray,
+    },
+    nacionalBadgeContainer: {
+        backgroundColor: '#FFEAEA',
+        borderColor: '#E53935',
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        marginLeft: 6,
+    },
+    nacionalBadgeText: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#D32F2F',
     },
     timeText: {
         fontSize: FONT_SIZES.xs,

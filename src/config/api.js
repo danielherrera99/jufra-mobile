@@ -31,7 +31,7 @@ api.interceptors.request.use(
         
         // Inyectar fraternidadId activa si está guardada y no viene en los params
         const fraternidadId = await AsyncStorage.getItem('fraternidad_id');
-        if (fraternidadId && !config.params?.fraternidadId) {
+        if (fraternidadId && fraternidadId !== 'all-peru' && fraternidadId !== 'all' && !config.params?.fraternidadId) {
             config.params = {
                 ...config.params,
                 fraternidadId: fraternidadId

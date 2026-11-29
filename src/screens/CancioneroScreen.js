@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 import Card from '../components/Card';
 
 const CancioneroScreen = ({ navigation }) => {
     const { usuario } = useAuth();
+    const { selectedFraternidadId } = useFraternidad();
     const [cantos, setCantos] = useState([]);
     const [filteredCantos, setFilteredCantos] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -40,7 +42,7 @@ const CancioneroScreen = ({ navigation }) => {
 
     useEffect(() => {
         cargarCantos();
-    }, []);
+    }, [selectedFraternidadId]);
 
     useEffect(() => {
         filtrarCantos();
@@ -123,7 +125,14 @@ const CancioneroScreen = ({ navigation }) => {
                         <Text style={styles.iconText}>{getIconoCategoria(item.categoria)}</Text>
                     </View>
                     <View style={styles.textContainer}>
-                        <Text style={styles.title}>{item.titulo}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <Text style={styles.title}>{item.titulo}</Text>
+                            {(item.esNacional || item.es_nacional) && (
+                                <View style={styles.nacionalBadge}>
+                                    <Text style={styles.nacionalBadgeText}>🇵🇪 Nacional</Text>
+                                </View>
+                            )}
+                        </View>
                         <Text style={styles.category}>{item.categoria.toUpperCase()}</Text>
                     </View>
 
@@ -340,6 +349,21 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.md,
         fontWeight: 'bold',
         color: COLORS.black,
+    },
+    nacionalBadge: {
+        backgroundColor: '#FFEAEA',
+        borderColor: '#E53935',
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        marginLeft: 6,
+        alignSelf: 'center',
+    },
+    nacionalBadgeText: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#D32F2F',
     },
     category: {
         fontSize: FONT_SIZES.xs,
