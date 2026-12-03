@@ -11,7 +11,8 @@ import {
     Linking,
     Modal,
     FlatList,
-    TextInput
+    TextInput,
+    ActivityIndicator
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -22,20 +23,44 @@ import Button from '../components/Button';
 import Input from '../components/Input';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS } from '../constants/theme';
 
+const POMALCA_ID = '00000000-6a0f-b53a-d327-e42a6db2faf7';
+
+const formatDateYMD = (dateObj) => {
+    if (!dateObj) return undefined;
+    if (typeof dateObj === 'string') return dateObj.slice(0, 10);
+    if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return undefined;
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
+const parseDateYMD = (str) => {
+    if (!str) return new Date(2005, 0, 1);
+    const match = String(str).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? new Date(2005, 0, 1) : parsed;
+};
+
 const RegistroScreen = ({ navigation }) => {
     const { registro } = useAuth();
     const [formData, setFormData] = useState({
+        dni: '',
         nombre: '',
-        apellido: '',
+        apellidoPaterno: '',
+        apellidoMaterno: '',
         email: '',
+        telefono: '',
+        fechaNacimiento: new Date(2005, 0, 1),
         username: '',
         password: '',
-        confirmarPassword: '',
-        telefono: '',
-        fechaNacimiento: new Date(),
-        contactoEmergencia: '',
-        nombreContactoEmergencia: '',
+        confirmarPassword: ''
     });
+    const [dniStatus, setDniStatus] = useState('idle'); // 'idle' | 'searching' | 'found' | 'not_found' | 'already_has_account'
+    const [dniShowContactEdit, setDniShowContactEdit] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
@@ -43,7 +68,7 @@ const RegistroScreen = ({ navigation }) => {
     // Fraternidades
     const [fraternidades, setFraternidades] = useState([]);
     const [selectedFrat, setSelectedFrat] = useState({
-        id: '00000000-6a0f-b53a-d327-e42a6db2faf7',
+        id: POMALCA_ID,
         nombre: 'JUFRA Pomalca',
         departamento: 'Lambayeque'
     });
@@ -56,7 +81,9 @@ const RegistroScreen = ({ navigation }) => {
                 const res = await api.get('/fraternidades');
                 if (res.data?.data && Array.isArray(res.data.data)) {
                     setFraternidades(res.data.data);
-                    const pomalca = res.data.data.find(f => f.id === '00000000-6a0f-b53a-d327-e42a6db2faf7');
+                    const pomalca = res.data.data.find(
+                        f => f.id === POMALCA_ID || f.nombre?.toLowerCase().includes('pomalca')
+                    );
                     if (pomalca) setSelectedFrat(pomalca);
                 }
             } catch (e) {
@@ -67,54 +94,100 @@ const RegistroScreen = ({ navigation }) => {
     }, []);
 
     const handleChange = (campo, valor) => {
-        setFormData({ ...formData, [campo]: valor });
-        // Limpiar error del campo al escribir
+        if (campo === 'dni') {
+            setDniStatus('idle');
+            setDniShowContactEdit(false);
+        }
+        setFormData(prev => ({ ...prev, [campo]: valor }));
         if (errors[campo]) {
-            setErrors({ ...errors, [campo]: null });
+            setErrors(prev => ({ ...prev, [campo]: null }));
         }
     };
 
     const onChangeDate = (event, selectedDate) => {
         const currentDate = selectedDate || formData.fechaNacimiento;
         setShowDatePicker(Platform.OS === 'ios');
-        setFormData({ ...formData, fechaNacimiento: currentDate });
+        setFormData(prev => ({ ...prev, fechaNacimiento: currentDate }));
+    };
+
+    const handleLookupDni = async () => {
+        const clean = String(formData.dni || '').replace(/\s+/g, '').trim();
+        if (!clean || clean.length < 6) {
+            setErrors(prev => ({ ...prev, dni: 'Ingresa un DNI válido (mínimo 6 caracteres).' }));
+            return;
+        }
+
+        setErrors({});
+        setDniStatus('searching');
+        try {
+            const res = await api.get(`/historial-hermanos/buscar-dni/${encodeURIComponent(clean)}`);
+            if (res.data?.encontrado) {
+                if (res.data.tieneCuenta) {
+                    setDniStatus('already_has_account');
+                    return;
+                }
+                const d = res.data.datos || {};
+                setFormData(prev => ({
+                    ...prev,
+                    dni: clean,
+                    nombre: d.nombres || '',
+                    apellidoPaterno: d.apellidoPaterno || '',
+                    apellidoMaterno: d.apellidoMaterno || '',
+                    email: d.email || '',
+                    telefono: d.telefono || '',
+                    fechaNacimiento: d.fechaNacimiento ? parseDateYMD(d.fechaNacimiento) : prev.fechaNacimiento
+                }));
+                if (d.fraternidadId && fraternidades.length > 0) {
+                    const matchedFrat = fraternidades.find(f => f.id === d.fraternidadId);
+                    if (matchedFrat) setSelectedFrat(matchedFrat);
+                }
+                setDniShowContactEdit(false);
+                setDniStatus('found');
+            } else {
+                setDniStatus('not_found');
+            }
+        } catch (err) {
+            console.error('Error consultando DNI:', err);
+            setDniStatus('not_found');
+        }
     };
 
     const validarFormulario = () => {
         const nuevosErrores = {};
+        const cleanDniVal = String(formData.dni || '').replace(/\s+/g, '').trim();
 
-        if (!formData.nombre.trim()) {
-            nuevosErrores.nombre = 'El nombre es requerido';
+        if (!cleanDniVal || cleanDniVal.length < 6) {
+            nuevosErrores.dni = 'El DNI es requerido (mínimo 6 caracteres)';
         }
 
-        if (!formData.apellido.trim()) {
-            nuevosErrores.apellido = 'El apellido es requerido';
+        if (dniStatus === 'already_has_account') {
+            nuevosErrores.dni = 'Este DNI ya tiene una cuenta registrada';
         }
 
-        if (!formData.email.trim()) {
-            nuevosErrores.email = 'El correo es requerido para recuperar la contraseña';
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+        if (dniStatus !== 'found') {
+            if (!formData.nombre.trim()) {
+                nuevosErrores.nombre = 'Los nombres son requeridos';
+            }
+            if (!formData.apellidoPaterno.trim()) {
+                nuevosErrores.apellidoPaterno = 'El apellido paterno es requerido';
+            }
+            if (!formData.email.trim()) {
+                nuevosErrores.email = 'El correo es requerido para recuperar tu contraseña';
+            } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+                nuevosErrores.email = 'Ingresa un correo electrónico válido';
+            }
+            if (!formData.telefono || !formData.telefono.trim()) {
+                nuevosErrores.telefono = 'El teléfono es requerido';
+            }
+        } else if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
             nuevosErrores.email = 'Ingresa un correo electrónico válido';
         }
 
         if (!formData.username.trim()) {
             nuevosErrores.username = 'El usuario es requerido';
-        } else if (formData.username.length < 4) {
+        } else if (formData.username.trim().length < 4) {
             nuevosErrores.username = 'El usuario debe tener al menos 4 caracteres';
         }
-
-        if (!formData.telefono || !formData.telefono.trim()) {
-            nuevosErrores.telefono = 'El teléfono es requerido';
-        }
-
-        // Contactos de emergencia ahora son opcionales
-        // if (!formData.nombreContactoEmergencia || !formData.nombreContactoEmergencia.trim()) {
-        //     nuevosErrores.nombreContactoEmergencia = 'Nombre del contacto de emergencia requerido';
-        // }
-
-        // if (!formData.contactoEmergencia || !formData.contactoEmergencia.trim()) {
-        //     nuevosErrores.contactoEmergencia = 'Número de emergencia requerido';
-        // }
 
         if (!formData.password) {
             nuevosErrores.password = 'La contraseña es requerida';
@@ -131,17 +204,28 @@ const RegistroScreen = ({ navigation }) => {
     };
 
     const handleRegistro = async () => {
+        if (dniStatus === 'idle') {
+            await handleLookupDni();
+            return;
+        }
         if (!validarFormulario()) return;
 
         setLoading(true);
-        const { confirmarPassword, ...datosRegistro } = formData;
-        datosRegistro.username = datosRegistro.username.trim();
+        const cleanDniVal = String(formData.dni || '').replace(/\s+/g, '').trim();
+        const payload = {
+            dni: cleanDniVal,
+            nombre: formData.nombre.trim(),
+            apellidoPaterno: formData.apellidoPaterno.trim(),
+            apellidoMaterno: formData.apellidoMaterno.trim(),
+            email: formData.email.trim() || undefined,
+            telefono: formData.telefono.trim() || undefined,
+            fechaNacimiento: formatDateYMD(formData.fechaNacimiento),
+            fraternidadId: selectedFrat?.id || POMALCA_ID,
+            username: formData.username.trim(),
+            password: formData.password
+        };
 
-        // Formatear fecha para enviar solo YYYY-MM-DD o ISO string
-        datosRegistro.fechaNacimiento = datosRegistro.fechaNacimiento.toISOString();
-        datosRegistro.fraternidadId = selectedFrat?.id || '00000000-6a0f-b53a-d327-e42a6db2faf7';
-
-        const resultado = await registro(datosRegistro);
+        const resultado = await registro(payload);
         setLoading(false);
 
         if (!resultado.success) {
@@ -156,9 +240,9 @@ const RegistroScreen = ({ navigation }) => {
     };
 
     const handleWhatsAppHelp = () => {
-        const message = `Hola hermano, tengo un problema en la App, por favor me ayudas`;
+        const message = 'Hola hermano, tengo un problema en la App, por favor me ayudas';
         const url = `whatsapp://send?phone=51981574685&text=${encodeURIComponent(message)}`;
-        
+
         Linking.canOpenURL(url).then(supported => {
             if (supported) {
                 Linking.openURL(url);
@@ -167,6 +251,9 @@ const RegistroScreen = ({ navigation }) => {
             }
         });
     };
+
+    const showDetailsForm = dniStatus === 'not_found';
+    const showCredentials = dniStatus === 'found' || dniStatus === 'not_found';
 
     return (
         <KeyboardAvoidingView
@@ -190,160 +277,284 @@ const RegistroScreen = ({ navigation }) => {
 
                     {/* Formulario */}
                     <View style={styles.formContainer}>
-                        <Text style={styles.sectionTitle}>Información Personal</Text>
+                        {/* Paso 1: Búsqueda por DNI */}
+                        <Text style={styles.sectionTitle}>1. Identificación por DNI</Text>
                         <View style={styles.divider} />
 
-                        <View style={styles.row}>
-                            <View style={styles.col}>
+                        <Text style={styles.dniHint}>
+                            Ingresa tu DNI o documento de identidad para verificar si ya estás en el padrón de tu fraternidad.
+                        </Text>
+
+                        <View style={styles.dniRow}>
+                            <View style={{ flex: 1 }}>
+                                <Input
+                                    label="DNI / Documento"
+                                    value={formData.dni}
+                                    onChangeText={(valor) => handleChange('dni', valor)}
+                                    placeholder="Ej: 71234567"
+                                    keyboardType="number-pad"
+                                    error={errors.dni}
+                                    icon={<Text style={styles.inputIcon}>🪪</Text>}
+                                    style={{ marginBottom: 0 }}
+                                />
+                            </View>
+                            <TouchableOpacity
+                                style={[
+                                    styles.lookupButton,
+                                    dniStatus === 'searching' && styles.lookupButtonDisabled
+                                ]}
+                                onPress={handleLookupDni}
+                                disabled={dniStatus === 'searching'}
+                                activeOpacity={0.8}
+                            >
+                                {dniStatus === 'searching' ? (
+                                    <ActivityIndicator color={COLORS.white} size="small" />
+                                ) : (
+                                    <Text style={styles.lookupButtonText}>Buscar</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Estado: Ya tiene cuenta */}
+                        {dniStatus === 'already_has_account' && (
+                            <View style={styles.errorBanner}>
+                                <Text style={styles.errorBannerTitle}>⚠️ DNI ya registrado</Text>
+                                <Text style={styles.errorBannerText}>
+                                    Este DNI ya tiene una cuenta asociada en el sistema. Si olvidaste tu clave, puedes recuperarla.
+                                </Text>
+                                <View style={styles.bannerActionsRow}>
+                                    <TouchableOpacity
+                                        style={styles.bannerActionPrimary}
+                                        onPress={() => navigation.navigate('Login')}
+                                    >
+                                        <Text style={styles.bannerActionPrimaryText}>Iniciar Sesión</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={styles.bannerActionSecondary}
+                                        onPress={() => navigation.navigate('RecuperarPassword')}
+                                    >
+                                        <Text style={styles.bannerActionSecondaryText}>Recuperar Clave</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+
+                        {/* Estado: Encontrado en padrón sin cuenta */}
+                        {dniStatus === 'found' && (
+                            <View style={styles.foundBanner}>
+                                <Text style={styles.foundBannerTitle}>✅ ¡Hola, {formData.nombre}!</Text>
+                                <Text style={styles.foundBannerSubtitle}>
+                                    Encontramos tus datos en el padrón oficial:
+                                </Text>
+                                <View style={styles.foundDetailBox}>
+                                    <Text style={styles.foundDetailText}>
+                                        <Text style={styles.foundDetailLabel}>Nombre completo: </Text>
+                                        {formData.nombre} {formData.apellidoPaterno} {formData.apellidoMaterno}
+                                    </Text>
+                                    <Text style={styles.foundDetailText}>
+                                        <Text style={styles.foundDetailLabel}>Fraternidad: </Text>
+                                        {selectedFrat?.nombre || 'JUFRA Pomalca'}
+                                    </Text>
+                                    <Text style={styles.foundDetailText}>
+                                        <Text style={styles.foundDetailLabel}>Correo: </Text>
+                                        {formData.email || 'No registrado'}
+                                    </Text>
+                                    <Text style={styles.foundDetailText}>
+                                        <Text style={styles.foundDetailLabel}>Teléfono: </Text>
+                                        {formData.telefono || 'No registrado'}
+                                    </Text>
+                                </View>
+
+                                <TouchableOpacity
+                                    onPress={() => setDniShowContactEdit(prev => !prev)}
+                                    style={styles.editContactToggle}
+                                >
+                                    <Text style={styles.editContactToggleText}>
+                                        {dniShowContactEdit ? '▲ Ocultar edición de contacto' : '✏️ Corregir correo o teléfono'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {dniShowContactEdit && (
+                                    <View style={{ marginTop: SPACING.sm }}>
+                                        <Input
+                                            label="Correo Electrónico"
+                                            value={formData.email}
+                                            onChangeText={(valor) => handleChange('email', valor)}
+                                            placeholder="ejemplo@gmail.com"
+                                            keyboardType="email-address"
+                                            error={errors.email}
+                                            icon={<Text style={styles.inputIcon}>📧</Text>}
+                                        />
+                                        <Input
+                                            label="Teléfono"
+                                            value={formData.telefono}
+                                            onChangeText={(valor) => handleChange('telefono', valor)}
+                                            placeholder="+51 999 999 999"
+                                            keyboardType="phone-pad"
+                                            error={errors.telefono}
+                                            icon={<Text style={styles.inputIcon}>📱</Text>}
+                                        />
+                                    </View>
+                                )}
+                            </View>
+                        )}
+
+                        {/* Estado: No encontrado -> Formulario ligero */}
+                        {showDetailsForm && (
+                            <View style={{ marginTop: SPACING.md }}>
+                                <View style={styles.infoBanner}>
+                                    <Text style={styles.infoBannerText}>
+                                        ℹ️ No te encontramos en el padrón previo. Completa tus datos esenciales para enviar tu solicitud:
+                                    </Text>
+                                </View>
+
+                                <Text style={[styles.sectionTitle, { marginTop: SPACING.md }]}>2. Datos Personales</Text>
+                                <View style={styles.divider} />
+
                                 <Input
                                     label="Nombres"
                                     value={formData.nombre}
                                     onChangeText={(valor) => handleChange('nombre', valor)}
-                                    placeholder="Nombres"
+                                    placeholder="Tus nombres"
                                     error={errors.nombre}
                                     icon={<Text style={styles.inputIcon}>👤</Text>}
                                 />
-                            </View>
-                            <View style={styles.col}>
-                                <Input
-                                    label="Apellidos"
-                                    value={formData.apellido}
-                                    onChangeText={(valor) => handleChange('apellido', valor)}
-                                    placeholder="Apellidos"
-                                    error={errors.apellido}
-                                    icon={<Text style={styles.inputIcon}>👤</Text>}
-                                />
-                            </View>
-                        </View>
 
-                        <Input
-                            label="Correo Electrónico"
-                            value={formData.email}
-                            onChangeText={(valor) => handleChange('email', valor)}
-                            placeholder="ejemplo@gmail.com"
-                            keyboardType="email-address"
-                            autoCapitalize="none"
-                            error={errors.email}
-                            icon={<Text style={styles.inputIcon}>📧</Text>}
-                        />
-
-                        <View style={styles.dateContainer}>
-                            <Text style={styles.dateLabel}>Fecha de Nacimiento</Text>
-                            <TouchableOpacity
-                                onPress={() => setShowDatePicker(true)}
-                                style={styles.dateButton}
-                            >
-                                <Text style={styles.inputIcon}>📅</Text>
-                                <Text style={styles.dateText}>
-                                    {formData.fechaNacimiento.toLocaleDateString()}
-                                </Text>
-                            </TouchableOpacity>
-                            {showDatePicker && (
-                                <DateTimePicker
-                                    testID="dateTimePicker"
-                                    value={formData.fechaNacimiento}
-                                    mode="date"
-                                    display="default"
-                                    onChange={onChangeDate}
-                                    maximumDate={new Date()}
-                                />
-                            )}
-                        </View>
-
-                        <Input
-                            label="Teléfono"
-                            value={formData.telefono}
-                            onChangeText={(valor) => handleChange('telefono', valor)}
-                            placeholder="+51 999 999 999"
-                            keyboardType="phone-pad"
-                            error={errors.telefono}
-                            icon={<Text style={styles.inputIcon}>📱</Text>}
-                        />
-
-                        <Input
-                            label="Contacto de Emergencia (Opcional)"
-                            value={formData.nombreContactoEmergencia}
-                            onChangeText={(valor) => handleChange('nombreContactoEmergencia', valor)}
-                            placeholder="Ej: Mamá / Papá"
-                            error={errors.nombreContactoEmergencia}
-                            icon={<Text style={styles.inputIcon}>👤</Text>}
-                        />
-
-                        <Input
-                            label="Número de Emergencia (Opcional)"
-                            value={formData.contactoEmergencia}
-                            onChangeText={(valor) => handleChange('contactoEmergencia', valor)}
-                            placeholder="+51 999 999 999"
-                            keyboardType="phone-pad"
-                            error={errors.contactoEmergencia}
-                            icon={<Text style={styles.inputIcon}>📱</Text>}
-                        />
-
-                        {/* Fraternidad JUFRA */}
-                        <Text style={[styles.sectionTitle, { marginTop: SPACING.md }]}>Tu Fraternidad</Text>
-                        <View style={styles.divider} />
-
-                        <View style={styles.dateContainer}>
-                            <Text style={styles.dateLabel}>Selecciona tu fraternidad en Perú</Text>
-                            <TouchableOpacity
-                                onPress={() => setShowFratModal(true)}
-                                style={[styles.dateButton, { justifyContent: 'space-between' }]}
-                            >
-                                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                                    <Text style={styles.inputIcon}>📍</Text>
-                                    <View style={{ marginLeft: 6, flex: 1 }}>
-                                        <Text style={[styles.dateText, { fontWeight: 'bold', color: COLORS.primary }]}>
-                                            {selectedFrat?.nombre || 'JUFRA Pomalca'}
-                                        </Text>
-                                        <Text style={{ fontSize: 11, color: COLORS.darkGray, marginLeft: SPACING.sm }}>
-                                            {selectedFrat?.departamento || selectedFrat?.zona || 'Perú'}
-                                        </Text>
+                                <View style={styles.row}>
+                                    <View style={styles.col}>
+                                        <Input
+                                            label="Apellido Paterno"
+                                            value={formData.apellidoPaterno}
+                                            onChangeText={(valor) => handleChange('apellidoPaterno', valor)}
+                                            placeholder="Paterno"
+                                            error={errors.apellidoPaterno}
+                                        />
+                                    </View>
+                                    <View style={styles.col}>
+                                        <Input
+                                            label="Apellido Materno"
+                                            value={formData.apellidoMaterno}
+                                            onChangeText={(valor) => handleChange('apellidoMaterno', valor)}
+                                            placeholder="Materno"
+                                        />
                                     </View>
                                 </View>
-                                <Text style={{ color: COLORS.primary, fontWeight: 'bold', fontSize: 13 }}>Cambiar ▼</Text>
-                            </TouchableOpacity>
-                        </View>
 
-                        <Text style={[styles.sectionTitle, { marginTop: SPACING.md }]}>Información de la Cuenta</Text>
-                        <View style={styles.divider} />
+                                <Input
+                                    label="Correo Electrónico"
+                                    value={formData.email}
+                                    onChangeText={(valor) => handleChange('email', valor)}
+                                    placeholder="ejemplo@gmail.com"
+                                    keyboardType="email-address"
+                                    error={errors.email}
+                                    icon={<Text style={styles.inputIcon}>📧</Text>}
+                                />
 
-                        <Input
-                            label="Usuario"
-                            value={formData.username}
-                            onChangeText={(valor) => handleChange('username', valor)}
-                            placeholder="Elige un usuario"
-                            autoCapitalize="none"
-                            error={errors.username}
-                            icon={<Text style={styles.inputIcon}>👤</Text>}
-                        />
+                                <View style={styles.dateContainer}>
+                                    <Text style={styles.dateLabel}>Fecha de Nacimiento</Text>
+                                    <TouchableOpacity
+                                        onPress={() => setShowDatePicker(true)}
+                                        style={styles.dateButton}
+                                    >
+                                        <Text style={styles.inputIcon}>📅</Text>
+                                        <Text style={styles.dateText}>
+                                            {formData.fechaNacimiento.toLocaleDateString()}
+                                        </Text>
+                                    </TouchableOpacity>
+                                    {showDatePicker && (
+                                        <DateTimePicker
+                                            testID="dateTimePicker"
+                                            value={formData.fechaNacimiento}
+                                            mode="date"
+                                            display="default"
+                                            onChange={onChangeDate}
+                                            maximumDate={new Date()}
+                                        />
+                                    )}
+                                </View>
 
-                        <Input
-                            label="Contraseña"
-                            value={formData.password}
-                            onChangeText={(valor) => handleChange('password', valor)}
-                            placeholder="••••••••"
-                            secureTextEntry
-                            error={errors.password}
-                            icon={<Text style={styles.inputIcon}>🔒</Text>}
-                        />
+                                <Input
+                                    label="Teléfono"
+                                    value={formData.telefono}
+                                    onChangeText={(valor) => handleChange('telefono', valor)}
+                                    placeholder="+51 999 999 999"
+                                    keyboardType="phone-pad"
+                                    error={errors.telefono}
+                                    icon={<Text style={styles.inputIcon}>📱</Text>}
+                                />
 
-                        <Input
-                            label="Confirmar Contraseña"
-                            value={formData.confirmarPassword}
-                            onChangeText={(valor) => handleChange('confirmarPassword', valor)}
-                            placeholder="••••••••"
-                            secureTextEntry
-                            error={errors.confirmarPassword}
-                            icon={<Text style={styles.inputIcon}>🔒</Text>}
-                        />
+                                <Text style={[styles.sectionTitle, { marginTop: SPACING.md }]}>Tu Fraternidad</Text>
+                                <View style={styles.divider} />
 
-                        <Button
-                            title="Registrarse"
-                            onPress={handleRegistro}
-                            loading={loading}
-                            variant="secondary"
-                            style={styles.registerButton}
-                        />
+                                <View style={styles.dateContainer}>
+                                    <Text style={styles.dateLabel}>Selecciona tu fraternidad en Perú</Text>
+                                    <TouchableOpacity
+                                        onPress={() => setShowFratModal(true)}
+                                        style={[styles.dateButton, { justifyContent: 'space-between' }]}
+                                    >
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                            <Text style={styles.inputIcon}>📍</Text>
+                                            <View style={{ marginLeft: 6, flex: 1 }}>
+                                                <Text style={[styles.dateText, { fontWeight: 'bold', color: COLORS.primary }]}>
+                                                    {selectedFrat?.nombre || 'JUFRA Pomalca'}
+                                                </Text>
+                                                <Text style={{ fontSize: 11, color: COLORS.darkGray, marginLeft: SPACING.sm }}>
+                                                    {selectedFrat?.departamento || selectedFrat?.zona || 'Perú'}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                        <Text style={{ color: COLORS.primary, fontWeight: 'bold', fontSize: 13 }}>Cambiar ▼</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+
+                        {/* Credenciales (solo tras buscar DNI) */}
+                        {showCredentials && (
+                            <View style={{ marginTop: SPACING.md }}>
+                                <Text style={styles.sectionTitle}>
+                                    {dniStatus === 'found' ? '2. Crea tus Credenciales' : '3. Información de la Cuenta'}
+                                </Text>
+                                <View style={styles.divider} />
+
+                                <Input
+                                    label="Usuario"
+                                    value={formData.username}
+                                    onChangeText={(valor) => handleChange('username', valor)}
+                                    placeholder="Elige un usuario"
+                                    error={errors.username}
+                                    icon={<Text style={styles.inputIcon}>👤</Text>}
+                                />
+
+                                <Input
+                                    label="Contraseña"
+                                    value={formData.password}
+                                    onChangeText={(valor) => handleChange('password', valor)}
+                                    placeholder="••••••••"
+                                    secureTextEntry
+                                    error={errors.password}
+                                    icon={<Text style={styles.inputIcon}>🔒</Text>}
+                                />
+
+                                <Input
+                                    label="Confirmar Contraseña"
+                                    value={formData.confirmarPassword}
+                                    onChangeText={(valor) => handleChange('confirmarPassword', valor)}
+                                    placeholder="••••••••"
+                                    secureTextEntry
+                                    error={errors.confirmarPassword}
+                                    icon={<Text style={styles.inputIcon}>🔒</Text>}
+                                />
+
+                                <Button
+                                    title="Registrarse"
+                                    onPress={handleRegistro}
+                                    loading={loading}
+                                    variant="secondary"
+                                    style={styles.registerButton}
+                                />
+                            </View>
+                        )}
 
                         <Button
                             title="Ya tengo cuenta"
@@ -358,8 +569,8 @@ const RegistroScreen = ({ navigation }) => {
                             <View style={styles.dividerLine} />
                         </View>
 
-                        <TouchableOpacity 
-                            style={styles.whatsappButton} 
+                        <TouchableOpacity
+                            style={styles.whatsappButton}
                             onPress={handleWhatsAppHelp}
                         >
                             <Text style={styles.whatsappIcon}>💬</Text>
@@ -404,7 +615,11 @@ const RegistroScreen = ({ navigation }) => {
                             data={fraternidades.filter(f => {
                                 if (!filtroFrat) return true;
                                 const q = filtroFrat.toLowerCase();
-                                return (f.nombre?.toLowerCase().includes(q) || f.departamento?.toLowerCase().includes(q) || f.zona?.toLowerCase().includes(q));
+                                return (
+                                    f.nombre?.toLowerCase().includes(q) ||
+                                    f.departamento?.toLowerCase().includes(q) ||
+                                    f.zona?.toLowerCase().includes(q)
+                                );
                             })}
                             keyExtractor={(item) => item.id || item._id}
                             renderItem={({ item }) => {
@@ -490,6 +705,137 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.lightGray,
         marginBottom: SPACING.md,
     },
+    dniHint: {
+        fontSize: FONT_SIZES.xs,
+        color: COLORS.gray,
+        marginBottom: SPACING.sm,
+        lineHeight: 18,
+    },
+    dniRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: SPACING.sm,
+        marginBottom: SPACING.md,
+    },
+    lookupButton: {
+        backgroundColor: COLORS.primary,
+        height: 50,
+        paddingHorizontal: SPACING.md,
+        borderRadius: BORDER_RADIUS.md,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    lookupButtonDisabled: {
+        opacity: 0.7,
+    },
+    lookupButtonText: {
+        color: COLORS.white,
+        fontWeight: 'bold',
+        fontSize: FONT_SIZES.sm,
+    },
+    errorBanner: {
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        borderRadius: BORDER_RADIUS.md,
+        padding: SPACING.md,
+        marginBottom: SPACING.md,
+    },
+    errorBannerTitle: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: 'bold',
+        color: '#991B1B',
+        marginBottom: 4,
+    },
+    errorBannerText: {
+        fontSize: FONT_SIZES.xs,
+        color: '#7F1D1D',
+        lineHeight: 18,
+        marginBottom: SPACING.sm,
+    },
+    bannerActionsRow: {
+        flexDirection: 'row',
+        gap: SPACING.sm,
+    },
+    bannerActionPrimary: {
+        backgroundColor: '#991B1B',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: BORDER_RADIUS.sm,
+    },
+    bannerActionPrimaryText: {
+        color: COLORS.white,
+        fontWeight: 'bold',
+        fontSize: FONT_SIZES.xs,
+    },
+    bannerActionSecondary: {
+        borderWidth: 1,
+        borderColor: '#991B1B',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: BORDER_RADIUS.sm,
+    },
+    bannerActionSecondaryText: {
+        color: '#991B1B',
+        fontWeight: 'bold',
+        fontSize: FONT_SIZES.xs,
+    },
+    foundBanner: {
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        borderRadius: BORDER_RADIUS.md,
+        padding: SPACING.md,
+        marginBottom: SPACING.sm,
+    },
+    foundBannerTitle: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: 'bold',
+        color: '#166534',
+    },
+    foundBannerSubtitle: {
+        fontSize: FONT_SIZES.xs,
+        color: '#15803D',
+        marginTop: 2,
+        marginBottom: SPACING.sm,
+    },
+    foundDetailBox: {
+        backgroundColor: COLORS.white,
+        borderRadius: BORDER_RADIUS.sm,
+        padding: SPACING.sm,
+        borderWidth: 1,
+        borderColor: '#DCFCE7',
+    },
+    foundDetailText: {
+        fontSize: FONT_SIZES.xs,
+        color: COLORS.darkGray,
+        marginBottom: 3,
+    },
+    foundDetailLabel: {
+        fontWeight: 'bold',
+        color: COLORS.primary,
+    },
+    editContactToggle: {
+        marginTop: SPACING.sm,
+        alignSelf: 'flex-start',
+    },
+    editContactToggleText: {
+        fontSize: FONT_SIZES.xs,
+        color: COLORS.primary,
+        fontWeight: 'bold',
+    },
+    infoBanner: {
+        backgroundColor: '#FFFBEB',
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        borderRadius: BORDER_RADIUS.md,
+        padding: SPACING.sm,
+    },
+    infoBannerText: {
+        fontSize: FONT_SIZES.xs,
+        color: '#92400E',
+        lineHeight: 18,
+    },
     row: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -505,7 +851,7 @@ const styles = StyleSheet.create({
         marginTop: SPACING.md,
     },
     loginButton: {
-        marginTop: SPACING.sm,
+        marginTop: SPACING.md,
         backgroundColor: 'transparent',
     },
     dateContainer: {
@@ -521,7 +867,7 @@ const styles = StyleSheet.create({
     dateButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: COLORS.offWhite,
+        backgroundColor: COLORS.cream,
         padding: SPACING.md,
         borderRadius: BORDER_RADIUS.md,
         borderWidth: 1,
@@ -599,7 +945,7 @@ const styles = StyleSheet.create({
     searchModalBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: COLORS.offWhite,
+        backgroundColor: COLORS.cream,
         borderRadius: BORDER_RADIUS.md,
         paddingHorizontal: SPACING.sm,
         borderWidth: 1,

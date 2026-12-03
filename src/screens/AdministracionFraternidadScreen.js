@@ -16,7 +16,9 @@ const AdministracionFraternidadScreen = ({ navigation }) => {
     
     // Solo administradores pueden ver el inventario
     const esAdmin = ['admin', 'superadmin', 'admin_nacional'].includes(usuario?.rol);
-    
+    const puedeVerPadron = esAdmin || usuario?.rol === 'consejo' ||
+        ['coordinador', 'vice-coordinador', 'secretario', 'tesorero', 'formador', 'animador'].includes(usuario?.cargo);
+
     const menuItems = [
         {
             id: 'hermanos',
@@ -26,6 +28,14 @@ const AdministracionFraternidadScreen = ({ navigation }) => {
             color: COLORS.primary,
             screen: 'Hermanos',
         },
+        ...(puedeVerPadron ? [{
+            id: 'historialHermanos',
+            titulo: 'Padrón (Historial)',
+            icono: '🗂️',
+            descripcion: 'Censo maestro',
+            color: '#9A3412',
+            screen: 'HistorialHermanos',
+        }] : []),
         {
             id: 'actas',
             titulo: 'Actas',
