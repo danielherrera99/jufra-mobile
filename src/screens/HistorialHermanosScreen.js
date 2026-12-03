@@ -88,6 +88,28 @@ const normalizeText = (str) =>
         ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
         : '';
 
+const ESTADO_SORT_ORDER = {
+    activo: 0,
+    intermitente: 1,
+    ofs: 2,
+    traslado: 3,
+    retirado: 4
+};
+
+const compareHistorialHermanos = (a, b) => {
+    const orderA = Object.prototype.hasOwnProperty.call(ESTADO_SORT_ORDER, a?.estadoActual)
+        ? ESTADO_SORT_ORDER[a.estadoActual]
+        : 99;
+    const orderB = Object.prototype.hasOwnProperty.call(ESTADO_SORT_ORDER, b?.estadoActual)
+        ? ESTADO_SORT_ORDER[b.estadoActual]
+        : 99;
+    if (orderA !== orderB) return orderA - orderB;
+
+    const nameA = [a?.nombres, a?.apellidoPaterno, a?.apellidoMaterno].filter(Boolean).join(' ').trim();
+    const nameB = [b?.nombres, b?.apellidoPaterno, b?.apellidoMaterno].filter(Boolean).join(' ').trim();
+    return nameA.localeCompare(nameB, 'es', { sensitivity: 'base', numeric: true });
+};
+
 const HistorialHermanosScreen = ({ navigation }) => {
     const { esSuperAdmin } = useAuth();
     const { selectedFraternidadId, activeFraternidad } = useFraternidad();
@@ -158,7 +180,7 @@ const HistorialHermanosScreen = ({ navigation }) => {
                 if (!hay.includes(term)) return false;
             }
             return true;
-        });
+        }).sort(compareHistorialHermanos);
     }, [fichas, searchTerm, estadoFilter, etapaFilter, cuentaFilter]);
 
     const stats = useMemo(() => {
@@ -446,9 +468,9 @@ const HistorialHermanosScreen = ({ navigation }) => {
                         { id: 'todos', label: 'Estado: Todos' },
                         { id: 'activo', label: 'Activo' },
                         { id: 'intermitente', label: 'Intermitente' },
-                        { id: 'retirado', label: 'Retirado' },
+                        { id: 'ofs', label: 'OFS' },
                         { id: 'traslado', label: 'Traslado' },
-                        { id: 'ofs', label: 'OFS' }
+                        { id: 'retirado', label: 'Retirado' }
                     ].map(opt => (
                         <TouchableOpacity
                             key={opt.id}
