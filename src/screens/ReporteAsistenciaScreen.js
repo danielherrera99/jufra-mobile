@@ -134,7 +134,8 @@ const ReporteAsistenciaScreen = ({ navigation }) => {
             <View style={styles.card}>
                 <View style={styles.cardHeader}>
                     <Text style={styles.nombre}>
-                        {item.usuario ? `${item.usuario.nombre} ${item.usuario.apellido}` : `👤 ${item.nombreInvitado}`}
+                        {item.persona?.nombreCompleto ||
+                            (item.usuario ? `${item.usuario.nombre} ${item.usuario.apellido}` : `👤 ${item.nombreInvitado || 'Hermano'}`)}
                     </Text>
                     <View style={[styles.badge, item.presente ? styles.presente : styles.ausente]}>
                         <Text style={styles.badgeText}>

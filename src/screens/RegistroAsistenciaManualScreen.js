@@ -32,13 +32,16 @@ const RegistroAsistenciaManualScreen = ({ navigation }) => {
 
     const cargarHermanos = async () => {
         try {
-            const response = await api.get('/hermanos?todos=true');
+            const response = await api.get('/historial-hermanos');
             if (response.data.success) {
-                setHermanos(response.data.hermanos.filter(h => h.activo));
+                const elegibles = (response.data.historial || []).filter(h =>
+                    ['activo', 'intermitente'].includes(h.estadoActual)
+                );
+                setHermanos(elegibles);
             }
         } catch (error) {
             console.error('Error al cargar hermanos:', error);
-            Alert.alert('Error', 'No se pudieron cargar los hermanos');
+            Alert.alert('Error', 'No se pudieron cargar los hermanos del padrón');
         } finally {
             setLoading(false);
         }
@@ -70,8 +73,16 @@ const RegistroAsistenciaManualScreen = ({ navigation }) => {
 
         setProcesando(true);
         try {
+            const hermanosById = new Map(hermanos.map(h => [h.id || h._id, h]));
             const listado = [
-                ...seleccionados.map(id => ({ usuarioId: id, estado: estadoAsistencia })),
+                ...seleccionados.map(id => {
+                    const h = hermanosById.get(id);
+                    return {
+                        personaId: id,
+                        ...(h?.usuarioId ? { usuarioId: h.usuarioId } : {}),
+                        estado: estadoAsistencia
+                    };
+                }),
                 ...invitados.map(inv => ({ nombreInvitado: inv.nombre, estado: 'presente' }))
             ];
 
@@ -96,22 +107,38 @@ const RegistroAsistenciaManualScreen = ({ navigation }) => {
         }
     };
 
-    const hermanosFiltrados = hermanos.filter(h =>
-        `${h.nombre} ${h.apellido}`.toLowerCase().includes(busqueda.toLowerCase())
-    );
+    const hermanosFiltrados = hermanos.filter(h => {
+        const nombreCompleto = `${h.nombres || ''} ${h.apellidoPaterno || ''} ${h.apellidoMaterno || ''} ${h.dni || ''}`.toLowerCase();
+        return nombreCompleto.includes(busqueda.toLowerCase());
+    });
 
     const renderItem = ({ item }) => {
-        const isSelected = seleccionados.includes(item._id);
+        const itemId = item.id || item._id;
+        const isSelected = seleccionados.includes(itemId);
+        const nombreDisplay = [item.nombres, item.apellidoPaterno, item.apellidoMaterno]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
         return (
             <TouchableOpacity
                 style={[styles.itemCard, isSelected && styles.itemSelected]}
-                onPress={() => toggleSeleccion(item._id)}
+                onPress={() => toggleSeleccion(itemId)}
                 activeOpacity={0.7}
             >
                 <View style={styles.itemContent}>
-                    <Text style={[styles.itemName, isSelected && styles.textSelected]}>
-                        {item.nombre} {item.apellido}
-                    </Text>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                        <Text style={[styles.itemName, isSelected && styles.textSelected]}>
+                            {nombreDisplay}
+                        </Text>
+                        {(item.estadoActual === 'intermitente' || !item.tieneCuenta) && (
+                            <Text style={{ fontSize: 11, color: '#8a7a6e', marginTop: 2 }}>
+                                {[
+                                    item.estadoActual === 'intermitente' ? 'Intermitente' : null,
+                                    !item.tieneCuenta ? 'Solo padrón' : null
+                                ].filter(Boolean).join(' · ')}
+                            </Text>
+                        )}
+                    </View>
                     <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
                         {isSelected && <Text style={styles.checkmark}>✓</Text>}
                     </View>
@@ -207,7 +234,7 @@ const RegistroAsistenciaManualScreen = ({ navigation }) => {
                 <FlatList
                     data={hermanosFiltrados}
                     renderItem={renderItem}
-                    keyExtractor={(item) => item._id}
+                    keyExtractor={(item) => item.id || item._id}
                     contentContainerStyle={styles.list}
                     ListEmptyComponent={<Text style={styles.emptyText}>No se encontraron hermanos</Text>}
                 />
