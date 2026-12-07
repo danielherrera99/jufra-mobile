@@ -46,15 +46,20 @@ const HomeScreen = ({ navigation }) => {
     const cargarEstadisticas = async () => {
         setServerStatus('connecting');
         try {
-            // Cargar hermanos
-            const hermanos = await api.get('/hermanos');
+            // Cargar resumen del padrón (activos + intermitentes), cuentas y aniversarios
+            const [resumenRes, hermanosRes, aniversariosRes] = await Promise.all([
+                api.get('/historial-hermanos/resumen').catch(() => ({ data: null })),
+                api.get('/hermanos'),
+                api.get('/hermanos/aniversarios/proximos'),
+            ]);
 
-            // Cargar aniversarios
-            const aniversarios = await api.get('/hermanos/aniversarios/proximos');
+            const totalPadron = resumenRes?.data?.success
+                ? (resumenRes.data.total || 0)
+                : (hermanosRes.data.count || 0);
 
             setEstadisticas({
-                totalHermanos: hermanos.data.count || 0,
-                proximosAniversarios: aniversarios.data.aniversarios?.slice(0, 3) || [],
+                totalHermanos: totalPadron,
+                proximosAniversarios: aniversariosRes.data.aniversarios?.slice(0, 3) || [],
             });
             setServerStatus('online');
         } catch (error) {
