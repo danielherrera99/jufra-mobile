@@ -1,7 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { PanResponder, View, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api from '../config/api';
+import api, { setUnauthorizedHandler } from '../config/api';
 import { registerForPushNotificationsAsync } from '../utils/notifications';
 
 const AuthContext = createContext({});
@@ -73,9 +73,16 @@ export const AuthProvider = ({ children }) => {
         };
     }, [token, recordarSesion]);
 
-    // Cargar usuario al iniciar la app
+    // Cargar usuario al iniciar la app y registrar handler global de 401
     useEffect(() => {
+        setUnauthorizedHandler(() => {
+            if (timerRef.current) clearTimeout(timerRef.current);
+            setToken(null);
+            setUsuario(null);
+            setRecordarSesion(false);
+        });
         cargarUsuario();
+        return () => setUnauthorizedHandler(null);
     }, []);
 
     const cargarUsuario = async () => {
@@ -94,6 +101,15 @@ export const AuthProvider = ({ children }) => {
                 if (recordar === 'true') {
                     setRecordarSesion(true);
                 }
+
+                // Revalidar token y rol activo contra el servidor
+                api.get('/auth/perfil').then(async (res) => {
+                    if (res.data?.success && res.data?.usuario) {
+                        const freshUser = res.data.usuario;
+                        await AsyncStorage.setItem('usuario', JSON.stringify(freshUser));
+                        setUsuario(freshUser);
+                    }
+                }).catch(() => {});
 
                 // Validate and update push token on startup silently
                 registerForPushNotificationsAsync().then(pushToken => {

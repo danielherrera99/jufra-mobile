@@ -45,15 +45,33 @@ api.interceptors.request.use(
     }
 );
 
+let unauthorizedHandler = null;
+
+export const setUnauthorizedHandler = (handler) => {
+    unauthorizedHandler = typeof handler === 'function' ? handler : null;
+};
+
 // Interceptor para manejar errores de respuesta
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
-        if (error.response?.status === 401) {
-            // Token inválido o expirado
+        const reqUrl = String(error?.config?.url || '');
+        const isAuthPublicCall =
+            reqUrl.includes('/auth/login') ||
+            reqUrl.includes('/auth/registro') ||
+            reqUrl.includes('/auth/recuperar-password') ||
+            reqUrl.includes('/auth/verificar-codigo') ||
+            reqUrl.includes('/auth/reset-password');
+
+        if (error.response?.status === 401 && !isAuthPublicCall) {
+            // Token inválido, expirado o cuenta revocada
             await AsyncStorage.removeItem('token');
             await AsyncStorage.removeItem('usuario');
-            // Aquí podrías redirigir al login
+            await AsyncStorage.removeItem('recordarSesion');
+            await AsyncStorage.removeItem('fraternidad_id');
+            if (unauthorizedHandler) {
+                unauthorizedHandler();
+            }
         }
         return Promise.reject(error);
     }

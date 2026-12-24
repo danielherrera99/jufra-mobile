@@ -2,16 +2,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import api from '../config/api';
+import { useFraternidad } from '../context/FraternidadContext';
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const AsistenteIAScreen = ({ navigation }) => {
+    const { activeFraternidad } = useFraternidad();
     const [messages, setMessages] = useState([
         { role: 'assistant', content: '¡Paz y bien! Soy tu Asistente Seráfico. ¿En qué te puedo ayudar hoy? Puedes pedirme que redacte comunicados, genere oraciones o resuma actas.' }
     ]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [apiKey, setApiKey] = useState('');
-    const [isConfiguring, setIsConfiguring] = useState(true);
+    const [isConfiguring, setIsConfiguring] = useState(false);
     const scrollViewRef = useRef();
 
     useEffect(() => {
@@ -21,11 +24,8 @@ const AsistenteIAScreen = ({ navigation }) => {
     const loadApiKey = async () => {
         try {
             const savedKey = await AsyncStorage.getItem('gemini_api_key');
-            // Nota: En móvil, es mejor no usar process.env a menos que se configure babel-plugin-transform-inline-environment-variables
-            // Dependemos de AsyncStorage aquí
             if (savedKey) {
                 setApiKey(savedKey);
-                setIsConfiguring(false);
             }
         } catch (error) {
             console.error('Error cargando la API key:', error);
@@ -46,30 +46,42 @@ const AsistenteIAScreen = ({ navigation }) => {
     };
 
     const handleSend = async (textToSend = input) => {
-        if (!textToSend.trim() || !apiKey) return;
+        if (!textToSend.trim() || isLoading) return;
 
         const userMessage = textToSend.trim();
         setInput('');
-        setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+        const nextHistory = [...messages, { role: 'user', content: userMessage }];
+        setMessages(nextHistory);
         setIsLoading(true);
 
         try {
-            const genAI = new GoogleGenerativeAI(apiKey);
-            const model = genAI.getGenerativeModel({ model: "gemini-3-flash-preview" }); // Actualizado a la versión que funciona
-
-            const systemInstruction = `Eres un asistente virtual llamado "Asistente Seráfico" para la Juventud Franciscana (JUFRA) de Pomalca, con sede en la Parroquia María del Perpetuo Socorro. Tu tono debe ser amable, franciscano (saludando siempre con "Paz y bien" si es la primera interacción o si amerita), y dispuesto a ayudar. Estás ayudando a los líderes (el consejo) a redactar correos, actas, oraciones o resolver dudas.`;
-            const prompt = `${systemInstruction}\n\nUsuario: ${userMessage}`;
-            
-            const result = await model.generateContent(prompt);
-            const response = await result.response;
-            const text = response.text();
+            let text = '';
+            if (apiKey) {
+                const genAI = new GoogleGenerativeAI(apiKey);
+                const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+                const systemInstruction = `Eres un asistente virtual llamado "Asistente Seráfico" para la Juventud Franciscana (${activeFraternidad?.nombre || 'JUFRA Pomalca'}), con sede en la Parroquia María del Perpetuo Socorro. Tu tono debe ser amable, franciscano y dispuesto a ayudar.`;
+                const prompt = `${systemInstruction}\n\nUsuario: ${userMessage}`;
+                const result = await model.generateContent(prompt);
+                text = (await result.response).text();
+            } else {
+                const res = await api.post('/ia/asistente', {
+                    message: userMessage,
+                    fraternidadNombre: activeFraternidad?.nombre || 'JUFRA Pomalca',
+                    history: messages.slice(-8)
+                });
+                text = res.data?.reply || '';
+            }
 
             setMessages(prev => [...prev, { role: 'assistant', content: text }]);
         } catch (error) {
             console.error(error);
+            if (error.response?.data?.code === 'IA_NOT_CONFIGURED' && !apiKey) {
+                setIsConfiguring(true);
+                return;
+            }
             setMessages(prev => [...prev, { 
                 role: 'system', 
-                content: `Error de conexión: ${error.message}. Si la clave es inválida, puedes usar el botón de arriba a la derecha para cambiarla.` 
+                content: error.response?.data?.message || `Error de conexión: ${error.message}. Si usas una llave personal, puedes cambiarla arriba a la derecha.` 
             }]);
         } finally {
             setIsLoading(false);
