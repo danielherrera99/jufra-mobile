@@ -6,7 +6,7 @@ import { registerForPushNotificationsAsync } from '../utils/notifications';
 
 const AuthContext = createContext({});
 
-const INACTIVITY_TIME = 4 * 60 * 60 * 1000; // 4 horas sin actividad
+const INACTIVITY_TIME = 15 * 60 * 1000; // 15 minutos sin actividad
 const LAST_ACTIVITY_KEY = 'lastActivityAt';
 const ACTIVITY_PERSIST_THROTTLE_MS = 30 * 1000;
 
@@ -58,7 +58,7 @@ export const AuthProvider = ({ children }) => {
         if (tokenRef.current) {
             persistActivity(now, forcePersist);
             timerRef.current = setTimeout(() => {
-                console.log("Cerrando sesión por 4 horas de inactividad...");
+                console.log("Cerrando sesión por 15 minutos de inactividad...");
                 logout();
             }, INACTIVITY_TIME);
         }
@@ -90,7 +90,7 @@ export const AuthProvider = ({ children }) => {
                     }
                     const timeElapsed = storedTs > 0 ? Date.now() - storedTs : 0;
                     if (timeElapsed >= INACTIVITY_TIME) {
-                        console.log("Cerrando sesión por 4 horas de inactividad al regresar...");
+                        console.log("Cerrando sesión por 15 minutos de inactividad al regresar...");
                         logout();
                     } else {
                         resetTimer(true);
