@@ -19,7 +19,7 @@ import { BORDER_RADIUS, COLORS, FONT_SIZES, SHADOWS, SPACING } from '../constant
 const DEFAULT_APK_URL =
     'https://github.com/danielherrera99/jufra-mobile/releases/latest/download/Jufra-Pomalca.apk';
 const DISMISS_STORAGE_KEY = 'jufra_update_dismissed';
-const DISMISS_DURATION_MS = 24 * 60 * 60 * 1000; // 24 horas
+const DISMISS_DURATION_MS = 8 * 60 * 60 * 1000; // 8 horas
 const CHECK_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutos entre chequeos en primer plano
 
 /**
