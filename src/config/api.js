@@ -69,6 +69,7 @@ api.interceptors.response.use(
             await AsyncStorage.removeItem('usuario');
             await AsyncStorage.removeItem('recordarSesion');
             await AsyncStorage.removeItem('fraternidad_id');
+            await AsyncStorage.removeItem('lastActivityAt');
             if (unauthorizedHandler) {
                 unauthorizedHandler();
             }
