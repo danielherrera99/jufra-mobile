@@ -85,10 +85,10 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          eas build --platform android --profile preview --non-interactive --json > eas-build-result.json
+          eas build --platform android --profile preview --wait --non-interactive --json > "${{ runner.temp }}/eas-build-result.json"
           APK_URL=$(node -e "
             const fs = require('fs');
-            const raw = fs.readFileSync('eas-build-result.json', 'utf8').trim();
+            const raw = fs.readFileSync(process.argv[1], 'utf8').trim();
             const jsonStart = Math.min(
               ...[raw.indexOf('['), raw.indexOf('{')].filter((i) => i >= 0)
             );
@@ -100,13 +100,13 @@ jobs:
               process.exit(1);
             }
             console.log(url);
-          ")
+          " "${{ runner.temp }}/eas-build-result.json")
           echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
 
       - name: Descargar APK como Jufra-Pomalca.apk
         run: |
-          curl -fSL "${{ steps.eas.outputs.apk_url }}" -o Jufra-Pomalca.apk
-          ls -lh Jufra-Pomalca.apk
+          curl -fSL "${{ steps.eas.outputs.apk_url }}" -o "${{ runner.temp }}/Jufra-Pomalca.apk"
+          ls -lh "${{ runner.temp }}/Jufra-Pomalca.apk"
 
       - name: Subir commit de versión a main
         if: inputs.bump != 'none'
@@ -124,7 +124,7 @@ jobs:
           if [ -z "$NOTES" ]; then
             NOTES="Actualización automática de JUFRA Pomalca App ($TAG)."
           fi
-          gh release create "$TAG" ./Jufra-Pomalca.apk \
+          gh release create "$TAG" "${{ runner.temp }}/Jufra-Pomalca.apk" \
             --title "JUFRA Pomalca App $TAG" \
             --notes "$NOTES" \
             --target "${{ github.ref_name }}"
