@@ -45,8 +45,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '22'
 
       - name: Instalar dependencias
         run: npm ci
@@ -74,11 +73,12 @@ jobs:
           if [ -f package-lock.json ]; then git add package-lock.json; fi
           git commit -m "chore(release): v${{ steps.version.outputs.version }}"
 
-      - name: Configurar Expo EAS
-        uses: expo/expo-github-action@v8
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Instalar EAS CLI y verificar autenticación
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npm install -g eas-cli@latest
+          eas whoami --non-interactive
 
       - name: Compilar APK en Expo EAS (perfil preview)
         id: eas
