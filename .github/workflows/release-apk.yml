@@ -1,0 +1,130 @@
+name: Build & Publish Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Incremento de versión (patch: +0.0.1, minor: +0.1.0, major: +1.0.0, none: mantener versión actual)'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - none
+      release_notes:
+        description: 'Notas del release (opcional)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Compilar APK en EAS y publicar Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verificar secreto EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Falta configurar el secreto EXPO_TOKEN en GitHub (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Calcular y actualizar versión
+        id: version
+        env:
+          BUMP_TYPE: ${{ inputs.bump }}
+        run: node scripts/bump-version.js "$BUMP_TYPE"
+
+      - name: Verificar que el tag no exista
+        run: |
+          TAG="v${{ steps.version.outputs.version }}"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "::error::El tag $TAG ya existe. Elige patch/minor/major o elimina el tag previo."
+            exit 1
+          fi
+
+      - name: Preparar commit de versión para EAS
+        if: inputs.bump != 'none'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.json package.json
+          if [ -f package-lock.json ]; then git add package-lock.json; fi
+          git commit -m "chore(release): v${{ steps.version.outputs.version }}"
+
+      - name: Configurar Expo EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Compilar APK en Expo EAS (perfil preview)
+        id: eas
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          eas build --platform android --profile preview --non-interactive --json > eas-build-result.json
+          APK_URL=$(node -e "
+            const fs = require('fs');
+            const raw = fs.readFileSync('eas-build-result.json', 'utf8').trim();
+            const jsonStart = Math.min(
+              ...[raw.indexOf('['), raw.indexOf('{')].filter((i) => i >= 0)
+            );
+            const data = JSON.parse(raw.slice(jsonStart));
+            const item = Array.isArray(data) ? data[0] : data;
+            const url = item?.artifacts?.buildUrl || item?.artifacts?.applicationArchiveUrl || '';
+            if (!url) {
+              console.error('No se encontró buildUrl en la salida de EAS:', raw);
+              process.exit(1);
+            }
+            console.log(url);
+          ")
+          echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Descargar APK como Jufra-Pomalca.apk
+        run: |
+          curl -fSL "${{ steps.eas.outputs.apk_url }}" -o Jufra-Pomalca.apk
+          ls -lh Jufra-Pomalca.apk
+
+      - name: Subir commit de versión a main
+        if: inputs.bump != 'none'
+        run: |
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+      - name: Publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}"
+          NOTES="$RELEASE_NOTES"
+          if [ -z "$NOTES" ]; then
+            NOTES="Actualización automática de JUFRA Pomalca App ($TAG)."
+          fi
+          gh release create "$TAG" ./Jufra-Pomalca.apk \
+            --title "JUFRA Pomalca App $TAG" \
+            --notes "$NOTES" \
+            --target "${{ github.ref_name }}"
