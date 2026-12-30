@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -18,6 +18,7 @@ import FraternidadSelectorModal from '../components/FraternidadSelectorModal';
 import api, { API_URL } from '../config/api';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const getSafeImageUrl = (url) => {
     if (!url) return null;
@@ -26,7 +27,6 @@ const getSafeImageUrl = (url) => {
                      .replace('http://', 'https://');
     return safeUrl;
 };
-import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const HomeScreen = ({ navigation }) => {
     const { usuario, logout, esConsejoReal, esConsejoActivo, modoConsejo, toggleModoConsejo, esSuperAdmin } = useAuth();
@@ -35,22 +35,21 @@ const HomeScreen = ({ navigation }) => {
     const [estadisticas, setEstadisticas] = useState({
         totalHermanos: 0,
         proximosAniversarios: [],
+        cumpleanosHoy: [],
+        eventosRecordatorio: [],
     });
     const [refreshing, setRefreshing] = useState(false);
     const [serverStatus, setServerStatus] = useState('connecting');
 
-    useEffect(() => {
-        cargarEstadisticas();
-    }, [selectedFraternidadId]);
-
-    const cargarEstadisticas = async () => {
+    const cargarEstadisticas = useCallback(async () => {
         setServerStatus('connecting');
         try {
-            // Cargar resumen del padrón (activos + intermitentes), cuentas y aniversarios
-            const [resumenRes, hermanosRes, aniversariosRes] = await Promise.all([
+            // Cargar resumen del padrón (activos + intermitentes), cuentas, aniversarios y recordatorios de hoy
+            const [resumenRes, hermanosRes, aniversariosRes, recordatoriosRes] = await Promise.all([
                 api.get('/historial-hermanos/resumen').catch(() => ({ data: null })),
                 api.get('/hermanos'),
                 api.get('/hermanos/aniversarios/proximos'),
+                api.get('/recordatorios/hoy').catch(() => ({ data: null })),
             ]);
 
             const totalPadron = resumenRes?.data?.success
@@ -60,13 +59,22 @@ const HomeScreen = ({ navigation }) => {
             setEstadisticas({
                 totalHermanos: totalPadron,
                 proximosAniversarios: aniversariosRes.data.aniversarios?.slice(0, 3) || [],
+                cumpleanosHoy: recordatoriosRes?.data?.success ? (recordatoriosRes.data.cumpleanos || []) : [],
+                eventosRecordatorio: recordatoriosRes?.data?.success ? (recordatoriosRes.data.eventos || []) : [],
             });
             setServerStatus('online');
         } catch (error) {
             console.error('Error al cargar estadísticas:', error);
             setServerStatus('offline');
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        const timerId = setTimeout(() => {
+            cargarEstadisticas();
+        }, 0);
+        return () => clearTimeout(timerId);
+    }, [selectedFraternidadId, cargarEstadisticas]);
 
     const onRefresh = async () => {
         setRefreshing(true);
@@ -224,6 +232,48 @@ const HomeScreen = ({ navigation }) => {
             >
                 {/* Estadísticas rápidas (Solo Consejo Activo) */}
 
+
+                {/* Cumpleaños de hoy (desde Padrón y cuentas) */}
+                {estadisticas.cumpleanosHoy.length > 0 && (
+                    <View style={styles.birthdayBanner}>
+                        <Text style={styles.birthdayEmoji}>🎂</Text>
+                        <View style={styles.birthdayContent}>
+                            <Text style={styles.birthdayTitle}>¡Hoy celebramos en fraternidad!</Text>
+                            <Text style={styles.birthdayNames}>
+                                Cumpleaños de:{' '}
+                                {estadisticas.cumpleanosHoy
+                                    .map((b) => b.nombreCompleto || `${b.nombre || ''} ${b.apellido || ''}`.trim())
+                                    .filter(Boolean)
+                                    .join(', ')}
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
+                {/* Recordatorio de encuentros de hoy / mañana */}
+                {estadisticas.eventosRecordatorio.length > 0 && (
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => navigation.navigate('Novedades')}
+                        style={styles.eventReminderCard}
+                    >
+                        <Text style={styles.eventReminderTitle}>
+                            {estadisticas.eventosRecordatorio.some((e) => e.esHoy)
+                                ? '📅 Encuentro programado para hoy'
+                                : '📅 Recordatorio para mañana'}
+                        </Text>
+                        {estadisticas.eventosRecordatorio.map((ev, idx) => (
+                            <View key={ev.id || idx} style={styles.eventReminderRow}>
+                                <Text style={styles.eventReminderName}>
+                                    {ev.esHoy ? 'Hoy' : 'Mañana'} · {ev.titulo}
+                                </Text>
+                                <Text style={styles.eventReminderMeta}>
+                                    {[ev.hora, ev.lugar].filter(Boolean).join(' · ') || 'Ver en Agenda'}
+                                </Text>
+                            </View>
+                        ))}
+                    </TouchableOpacity>
+                )}
 
                 {/* Próximos aniversarios */}
                 {estadisticas.proximosAniversarios.length > 0 && (
@@ -434,6 +484,62 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.sm,
         color: COLORS.gray,
         marginTop: SPACING.xs,
+    },
+    birthdayBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFF1F2',
+        borderWidth: 1,
+        borderColor: '#FDA4AF',
+        borderRadius: BORDER_RADIUS.lg,
+        padding: SPACING.md,
+        marginBottom: SPACING.md,
+        ...SHADOWS.small,
+    },
+    birthdayEmoji: {
+        fontSize: 30,
+        marginRight: SPACING.md,
+    },
+    birthdayContent: {
+        flex: 1,
+    },
+    birthdayTitle: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: '700',
+        color: '#BE123C',
+    },
+    birthdayNames: {
+        fontSize: FONT_SIZES.sm,
+        color: '#E11D48',
+        marginTop: 2,
+    },
+    eventReminderCard: {
+        backgroundColor: '#FFFBEB',
+        borderWidth: 1,
+        borderColor: '#FCD34D',
+        borderRadius: BORDER_RADIUS.lg,
+        padding: SPACING.md,
+        marginBottom: SPACING.md,
+        ...SHADOWS.small,
+    },
+    eventReminderTitle: {
+        fontSize: FONT_SIZES.md,
+        fontWeight: '700',
+        color: '#92400E',
+        marginBottom: SPACING.xs,
+    },
+    eventReminderRow: {
+        paddingVertical: 4,
+    },
+    eventReminderName: {
+        fontSize: FONT_SIZES.sm,
+        fontWeight: '700',
+        color: '#78350F',
+    },
+    eventReminderMeta: {
+        fontSize: FONT_SIZES.xs,
+        color: '#B45309',
+        marginTop: 1,
     },
     sectionTitle: {
         fontSize: FONT_SIZES.xl,
