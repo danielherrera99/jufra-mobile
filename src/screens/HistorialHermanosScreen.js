@@ -21,6 +21,7 @@ import { Picker } from '@react-native-picker/picker';
 import { useAuth } from '../context/AuthContext';
 import { useFraternidad } from '../context/FraternidadContext';
 import api from '../config/api';
+import { downloadAndShareExcel } from '../utils/exportExcel';
 import { COLORS, FONT_SIZES, SPACING, BORDER_RADIUS, SHADOWS } from '../constants/theme';
 
 const ETAPA_LABELS = {
@@ -117,6 +118,7 @@ const HistorialHermanosScreen = ({ navigation }) => {
     const [fichas, setFichas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [exporting, setExporting] = useState(false);
 
     // Filtros
     const [searchTerm, setSearchTerm] = useState('');
@@ -162,6 +164,29 @@ const HistorialHermanosScreen = ({ navigation }) => {
     const onRefresh = () => {
         setRefreshing(true);
         cargarHistorial();
+    };
+
+    const handleExportExcel = async () => {
+        if (exporting) return;
+        setExporting(true);
+        try {
+            const params = {};
+            if (estadoFilter && estadoFilter !== 'todos') params.estadoActual = estadoFilter;
+            if (etapaFilter && etapaFilter !== 'todas') params.etapaActual = etapaFilter;
+            if (cuentaFilter === 'si' || cuentaFilter === 'no') params.tieneCuenta = cuentaFilter;
+            if (searchTerm.trim()) params.search = searchTerm.trim();
+
+            await downloadAndShareExcel({
+                endpointPath: '/historial-hermanos/exportar',
+                fileName: 'Padron_JUFRA.xlsx',
+                dialogTitle: 'Compartir Padrón en Excel',
+                params,
+            });
+        } catch (err) {
+            Alert.alert('Error al exportar', err.message || 'No se pudo generar el Excel del padrón.');
+        } finally {
+            setExporting(false);
+        }
     };
 
     const fichasFiltradas = useMemo(() => {
@@ -384,9 +409,22 @@ const HistorialHermanosScreen = ({ navigation }) => {
                             : (activeFraternidad?.nombre || 'Fraternidad')}
                     </Text>
                 </View>
-                <TouchableOpacity onPress={openCreateModal} style={styles.addBtn}>
-                    <Text style={styles.addBtnText}>+ Nuevo</Text>
-                </TouchableOpacity>
+                <View style={styles.headerActions}>
+                    <TouchableOpacity
+                        onPress={handleExportExcel}
+                        disabled={exporting}
+                        style={[styles.exportBtn, exporting && { opacity: 0.65 }]}
+                    >
+                        {exporting ? (
+                            <ActivityIndicator size="small" color={COLORS.white} />
+                        ) : (
+                            <Text style={styles.addBtnText}>📊 Excel</Text>
+                        )}
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={openCreateModal} style={styles.addBtn}>
+                        <Text style={styles.addBtnText}>+ Nuevo</Text>
+                    </TouchableOpacity>
+                </View>
             </LinearGradient>
 
             {/* Resumen */}
@@ -786,6 +824,19 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.xs,
         color: COLORS.ivory,
         marginTop: 2,
+    },
+    headerActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    exportBtn: {
+        backgroundColor: 'rgba(21, 128, 61, 0.85)',
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        borderRadius: BORDER_RADIUS.md,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.4)',
     },
     addBtn: {
         backgroundColor: 'rgba(255,255,255,0.22)',

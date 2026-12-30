@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+    Alert,
     View,
     Text,
     StyleSheet,
@@ -39,6 +40,7 @@ const HomeScreen = ({ navigation }) => {
         eventosRecordatorio: [],
     });
     const [refreshing, setRefreshing] = useState(false);
+    const [sendingReminders, setSendingReminders] = useState(false);
     const [serverStatus, setServerStatus] = useState('connecting');
 
     const cargarEstadisticas = useCallback(async () => {
@@ -80,6 +82,19 @@ const HomeScreen = ({ navigation }) => {
         setRefreshing(true);
         await cargarEstadisticas();
         setRefreshing(false);
+    };
+
+    const handleSendReminders = async () => {
+        if (sendingReminders) return;
+        setSendingReminders(true);
+        try {
+            const res = await api.post('/recordatorios/enviar');
+            Alert.alert('Recordatorios procesados', res.data?.message || 'Notificaciones enviadas.');
+        } catch (err) {
+            Alert.alert('Error', err.response?.data?.message || 'No se pudieron enviar los recordatorios.');
+        } finally {
+            setSendingReminders(false);
+        }
     };
 
     const menuItems = [
@@ -246,6 +261,17 @@ const HomeScreen = ({ navigation }) => {
                                     .filter(Boolean)
                                     .join(', ')}
                             </Text>
+                            {esConsejoActivo && (
+                                <TouchableOpacity
+                                    style={[styles.notifyBannerBtn, styles.notifyBirthdayBtn, sendingReminders && { opacity: 0.65 }]}
+                                    onPress={handleSendReminders}
+                                    disabled={sendingReminders}
+                                >
+                                    <Text style={styles.notifyBirthdayBtnText}>
+                                        {sendingReminders ? 'Enviando...' : '🔔 Notificar a la fraternidad'}
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     </View>
                 )}
@@ -272,6 +298,17 @@ const HomeScreen = ({ navigation }) => {
                                 </Text>
                             </View>
                         ))}
+                        {esConsejoActivo && estadisticas.cumpleanosHoy.length === 0 && (
+                            <TouchableOpacity
+                                style={[styles.notifyBannerBtn, styles.notifyEventBtn, sendingReminders && { opacity: 0.65 }]}
+                                onPress={handleSendReminders}
+                                disabled={sendingReminders}
+                            >
+                                <Text style={styles.notifyEventBtnText}>
+                                    {sendingReminders ? 'Enviando...' : '🔔 Enviar recordatorio push'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
                     </TouchableOpacity>
                 )}
 
@@ -540,6 +577,31 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.xs,
         color: '#B45309',
         marginTop: 1,
+    },
+    notifyBannerBtn: {
+        alignSelf: 'flex-start',
+        marginTop: SPACING.sm,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: BORDER_RADIUS.md,
+        borderWidth: 1,
+        backgroundColor: COLORS.white,
+    },
+    notifyBirthdayBtn: {
+        borderColor: '#FB7185',
+    },
+    notifyBirthdayBtnText: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: '700',
+        color: '#BE123C',
+    },
+    notifyEventBtn: {
+        borderColor: '#F59E0B',
+    },
+    notifyEventBtnText: {
+        fontSize: FONT_SIZES.xs,
+        fontWeight: '700',
+        color: '#92400E',
     },
     sectionTitle: {
         fontSize: FONT_SIZES.xl,

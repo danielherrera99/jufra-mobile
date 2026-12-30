@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
     View,
     Text,
@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants/theme';
 import api from '../config/api';
+import { downloadAndShareExcel } from '../utils/exportExcel';
 import { useAuth } from '../context/AuthContext';
 import { useFraternidad } from '../context/FraternidadContext';
 
@@ -38,6 +39,7 @@ const InventarioScreen = ({ navigation }) => {
     const [stats, setStats] = useState({ total: 0, disponibles: 0, prestados: 0, atrasados: 0 });
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [exporting, setExporting] = useState(false);
 
     // Filtros
     const [categoriaFilter, setCategoriaFilter] = useState('todos');
@@ -70,7 +72,7 @@ const InventarioScreen = ({ navigation }) => {
     const [articuloADevolver, setArticuloADevolver] = useState(null);
     const [obsDevolucion, setObsDevolucion] = useState('');
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         try {
             const [invRes, herRes] = await Promise.all([
                 api.get('/inventario'),
@@ -86,16 +88,19 @@ const InventarioScreen = ({ navigation }) => {
             setLoading(false);
             setRefreshing(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         if (!esAdmin) {
             Alert.alert('Acceso Restringido', 'Este módulo está reservado exclusivamente para administradores.');
             navigation.goBack();
-            return;
+            return undefined;
         }
-        fetchData();
-    }, [esAdmin, selectedFraternidadId]);
+        const timerId = setTimeout(() => {
+            fetchData();
+        }, 0);
+        return () => clearTimeout(timerId);
+    }, [esAdmin, selectedFraternidadId, navigation, fetchData]);
 
     const onRefresh = () => {
         setRefreshing(true);
@@ -206,6 +211,22 @@ const InventarioScreen = ({ navigation }) => {
         const msg = `¡Paz y Bien, querido hermano ${nombre}! 🕊️ Te recordamos amablemente sobre la devolución de "${item.nombre}" que tienes en préstamo de la JUFRA. ¡Muchas gracias por cuidarlo!`;
         const url = tel ? `https://wa.me/51${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
         Linking.openURL(url);
+    };
+
+    const handleExportExcel = async () => {
+        if (exporting) return;
+        setExporting(true);
+        try {
+            await downloadAndShareExcel({
+                endpointPath: '/inventario/exportar/excel',
+                fileName: 'Inventario_JUFRA.xlsx',
+                dialogTitle: 'Compartir Inventario en Excel',
+            });
+        } catch (err) {
+            Alert.alert('Error al exportar', err.message || 'No se pudo generar el Excel de inventario.');
+        } finally {
+            setExporting(false);
+        }
     };
 
     const openEditModal = (item) => {
@@ -332,9 +353,22 @@ const InventarioScreen = ({ navigation }) => {
                     <Text style={styles.headerTitle}>📦 Inventario y Préstamos</Text>
                     <Text style={styles.headerSubtitle}>Solo Administradores</Text>
                 </View>
-                <TouchableOpacity onPress={openNewModal} style={styles.addButton}>
-                    <Text style={styles.addButtonText}>➕</Text>
-                </TouchableOpacity>
+                <View style={styles.headerActions}>
+                    <TouchableOpacity
+                        onPress={handleExportExcel}
+                        disabled={exporting}
+                        style={[styles.exportButton, exporting && { opacity: 0.65 }]}
+                    >
+                        {exporting ? (
+                            <ActivityIndicator size="small" color={COLORS.white} />
+                        ) : (
+                            <Text style={styles.addButtonText}>📊</Text>
+                        )}
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={openNewModal} style={styles.addButton}>
+                        <Text style={styles.addButtonText}>➕</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Métricas rápidas */}
@@ -611,6 +645,16 @@ const styles = StyleSheet.create({
     headerSubtitle: {
         color: 'rgba(255,255,255,0.7)',
         fontSize: FONT_SIZES.xs,
+    },
+    headerActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    exportButton: {
+        padding: SPACING.sm,
+        backgroundColor: '#15803D',
+        borderRadius: BORDER_RADIUS.md,
     },
     addButton: {
         padding: SPACING.sm,
